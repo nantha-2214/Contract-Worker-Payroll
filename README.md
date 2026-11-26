@@ -7,6 +7,7 @@ Single-page monthly payroll app for contract workers (NP / WP workers).
 - Staff payroll list with PDF / Excel view and download
 - Payslips: view as PDF (A5, or 2 per A4), or print
 - Saved records with Entry IDs
+- Left-hand menu; PDF and Excel can be viewed in the app before downloading
 
 Open `index.html` in a browser. All data is stored only in that browser — use **Settings → Backup** to keep a copy.
 Do not upload backup files to this repository.
