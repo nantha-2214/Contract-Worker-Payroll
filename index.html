@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contract worker Payroll</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --ink: #1c2333; --muted: #5f6b7d; --line: #d9dee8;
+    --brand: #1f3864; --brand-ink: #ffffff; --input: #fff8e1; --accent: #2e7d32; --danger: #c62828;
+    --row: #f7f9fc; --total: #e8f3e5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11151c; --card: #1a202b; --ink: #e6eaf2; --muted: #9aa5b8; --line: #2d3545;
+      --brand: #4a6fb5; --brand-ink: #ffffff; --input: #2a2618; --accent: #66bb6a; --danger: #ef5350;
+      --row: #1f2633; --total: #1f3323;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 Arial, Helvetica, sans-serif; }
+  header { background: var(--brand); color: var(--brand-ink); padding: 14px 16px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 2px 0 0; opacity: .85; font-size: 13px; }
+  header { position: relative; }
+  #appVer { position: absolute; right: 16px; top: 16px; font-size: 11px; opacity: .7; }
+  nav { display: flex; gap: 4px; padding: 0 16px; background: var(--brand); overflow-x: auto; }
+  nav button { background: transparent; color: var(--brand-ink); border: 0; padding: 10px 14px; font-size: 14px;
+    cursor: pointer; border-bottom: 3px solid transparent; opacity: .8; white-space: nowrap; }
+  nav button.on { border-bottom-color: #ffd54f; opacity: 1; font-weight: bold; }
+  main { padding: 16px; max-width: 1500px; margin: 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; color: var(--brand); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: bold; }
+  input, select { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--input); color: var(--ink); min-width: 0; }
+  input, select { transition: box-shadow .15s ease, border-color .15s ease; }
+  input:focus, select:focus { outline: none; border-color: #ffb300; box-shadow: 0 0 0 3px rgba(255,179,0,.35); }
+  .btn:focus-visible { outline: 3px solid #ffb300; outline-offset: 2px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .btn { font: inherit; border: 0; border-radius: 6px; padding: 9px 14px; cursor: pointer; background: var(--brand); color: var(--brand-ink); }
+  .btn.alt { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+  .btn.ok { background: var(--accent); }
+  .btn.del { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 4px 8px; font-size: 12px; }
+  .btn.sm { padding: 4px 8px; font-size: 12px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  th, td { border: 1px solid var(--line); padding: 5px 6px; white-space: nowrap; }
+  th { background: var(--brand); color: var(--brand-ink); font-weight: bold; text-align: center; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  td.c { text-align: center; }
+  tbody tr:nth-child(even) { background: var(--row); }
+  tfoot td { background: var(--total); font-weight: bold; }
+  .net { font-weight: bold; }
+  .preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+  .preview div { background: var(--row); border-radius: 6px; padding: 8px; }
+  .preview b { display: block; font-size: 16px; }
+  .preview span { font-size: 11px; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 12px; }
+  .hide { display: none; }
+  .note { background: var(--row); border-left: 4px solid var(--brand); padding: 10px 12px; font-size: 12px; color: var(--muted); }
+  #slip { max-width: 640px; }
+  #slip table td { white-space: normal; }
+  /* ---- click feedback ---- */
+  .btn, nav button { position: relative; overflow: hidden; transition: transform .12s ease, box-shadow .15s ease, filter .15s ease; }
+  .btn:hover { filter: brightness(1.08); box-shadow: 0 2px 8px rgba(0,0,0,.18); transform: translateY(-1px); }
+  .btn:active, nav button:active { transform: scale(.93); box-shadow: none; }
+  .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.55); transform: scale(0);
+    animation: ripple .55s ease-out; pointer-events: none; }
+  .btn.alt .ripple, .btn.del .ripple { background: rgba(74,111,181,.3); }
+  @keyframes ripple { to { transform: scale(3); opacity: 0; } }
+  .pop { animation: pop .45s ease; }
+  @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  .flash { animation: flash 1.1s ease; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 0 rgba(46,125,50,.0); background-color: rgba(102,187,106,.35); } 100% { background-color: transparent; } }
+  main > section:not(.hide) { animation: fadein .25s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  #toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; max-width: calc(100vw - 32px); }
+  .toast { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 8px; color: #fff; font-size: 14px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.25); animation: toastin .3s ease; background: #2e7d32; }
+  .toast.err { background: #c62828; } .toast.info { background: #1f3864; }
+  .toast b { font-size: 16px; }
+  .toast.out { animation: toastout .3s ease forwards; }
+  @keyframes toastin { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes toastout { to { opacity: 0; transform: translateX(30px); } }
+  #askBox { position: fixed; inset: 0; background: rgba(10,15,25,.55); display: flex; align-items: center; justify-content: center; z-index: 60; padding: 16px; animation: fadein .15s ease; }
+  #askBox .dlg { background: var(--card); color: var(--ink); border-radius: 10px; padding: 20px; width: 100%; max-width: 420px; box-shadow: 0 12px 40px rgba(0,0,0,.35); animation: toastin .2s ease; }
+  #askBox h3 { margin: 0 0 8px; font-size: 17px; color: var(--brand); }
+  #askBox p { margin: 0 0 14px; font-size: 14px; }
+  #askBox input { width: 100%; margin-bottom: 14px; }
+  #askBox .btns { justify-content: flex-end; margin-top: 0; }
+  .btn.danger { background: var(--danger); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+  /* ---- payslip: A5 landscape (210 x 148 mm) = half of an A4 sheet ---- */
+  .slipWrap { overflow-x: auto; padding: 4px 0; }
+  .slip { width: 210mm; height: 148mm; box-sizing: border-box; padding: 7mm 8mm; background: #fff; color: #111;
+    font: 9pt/1.3 Arial, Helvetica, sans-serif; display: flex; flex-direction: column; gap: 2.2mm; box-shadow: 0 2px 12px rgba(0,0,0,.25); margin: 0 auto; }
+  .slip * { color: #111; }
+  .slip .sh { display: flex; align-items: center; gap: 4mm; border-bottom: 0.6mm solid #1f3864; padding-bottom: 2.2mm; }
+  .slip .sh img { max-height: 17mm; max-width: 36mm; object-fit: contain; }
+  .slip .co { flex: 1; min-width: 0; }
+  .slip .co b { font-size: 13pt; color: #1f3864; display: block; line-height: 1.15; }
+  .slip .co span { display: block; font-size: 7.5pt; color: #444; white-space: pre-line; }
+  .slip .tt { text-align: right; }
+  .slip .tt b { font-size: 15pt; letter-spacing: 1px; color: #1f3864; display: block; }
+  .slip .tt span { display: block; font-size: 8pt; }
+  .slip table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  .slip td, .slip th { border: 0.2mm solid #b8c0cc; padding: 0.9mm 1.8mm; white-space: nowrap; }
+  .slip th { background: #1f3864; color: #fff !important; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slip .info td:nth-child(odd) { color: #555; width: 19%; }
+  .slip .info td:nth-child(even) { font-weight: bold; }
+  .slip .two { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; align-items: start; }
+  .slip tbody tr, .slip tbody tr:nth-child(even) { background: #fff; }
+  .slip tbody tr:nth-child(even) { background: #f4f6fa; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slip .info tr, .slip .info tr:nth-child(even) { background: #fff; }
+  .slip td.n { text-align: right; }
+  .slip tfoot td { font-weight: bold; background: #e9eef6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slip .net { display: flex; justify-content: space-between; align-items: center; background: #1f3864; color: #fff; padding: 2mm 4mm; border-radius: 1mm;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slip .net * { color: #fff; }
+  .slip .net b { font-size: 13pt; }
+  .slip .foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: auto; font-size: 7.5pt; color: #555; }
+  .slip .sig { width: 48mm; border-top: 0.3mm solid #333; text-align: center; padding-top: 1mm; }
+  .logoPrev { max-height: 60px; max-width: 200px; background: #fff; padding: 4px; border-radius: 4px; border: 1px solid var(--line); }
+  #hdrLogo { height: 34px; max-width: 120px; object-fit: contain; background: #fff; border-radius: 4px; padding: 2px; margin-right: 10px; vertical-align: middle; }
+  #printArea { display: none; }
+  @media print {
+    body.printing > *:not(#printArea) { display: none !important; }
+    body.printing #printArea { display: block; }
+    body.printing #printArea .slip { box-shadow: none; margin: 0; page-break-inside: avoid; break-inside: avoid; }
+    body.printing.two-up #printArea .slip { height: 148.5mm; border-bottom: 0.3mm dashed #999; }
+    body.printing.two-up #printArea .slip:nth-child(2n) { border-bottom: 0; page-break-after: always; break-after: page; }
+    body.printing.one-up #printArea .slip { height: 148mm; }
+    #toasts, #askBox { display: none !important; }
+    header, nav, .noprint, .btns, .card:not(.printme) { display: none !important; }
+    body, .card { background: #fff; color: #000; border: 0; }
+    main { padding: 0; max-width: none; }
+    th { background: #1f3864 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    td .btn { display: none; }
+    .actcol { display: none; }
+  }
+  /* ---- home bar + file viewer ---- */
+  .homebar { margin: 0 0 10px; }
+  #viewer { position: fixed; inset: 0; z-index: 55; background: var(--bg); display: flex; flex-direction: column; animation: fadein .15s ease; }
+  #viewer .vbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: var(--brand); color: var(--brand-ink); }
+  #viewer .vbar b { flex: 1; min-width: 160px; font-size: 15px; }
+  #viewer .vbar .btn.alt { color: var(--brand-ink); border-color: var(--brand-ink); }
+  #viewer .vtabs { display: flex; gap: 6px; padding: 8px 16px 0; flex-wrap: wrap; }
+  #viewer .vtabs .btn:not(.on) { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+  #viewer .vbody { flex: 1; overflow: auto; padding: 12px 16px; }
+  #viewer iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+  #viewer .vbody.pdf { padding: 0; overflow: hidden; }
+  #viewer table { border-collapse: collapse; background: var(--card); font-size: 12px; }
+  #viewer td { border: 1px solid var(--line); padding: 4px 8px; white-space: nowrap; }
+  #viewer tr:nth-child(4) td { font-weight: bold; }
+  @media print { #viewer { display: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><img id="hdrLogo" alt="" hidden><span id="hdrCompany">HR Payroll</span></h1>
+  <p id="hdrMonth">Monthly salary calculation</p>
+  <span id="appVer"></span>
+</header>
+<nav>
+  <button data-tab="entry" class="on">1. Key In Payroll</button>
+  <button data-tab="list">2. Staff Payroll List</button>
+  <button data-tab="slip">3. Payslip</button>
+  <button data-tab="records">Saved Records</button>
+  <button data-tab="staff">Staff Master</button>
+  <button data-tab="settings">Settings</button>
+</nav>
+<main>
+
+<!-- ============ KEY IN ============ -->
+<section id="tab-entry">
+  <div class="card">
+    <h2>Key in monthly attendance &amp; deductions</h2>
+    <div class="grid">
+      <label>Staff Name<select id="eStaff"></select></label>
+      <label>Days Worked<select id="eDays"></select></label>
+      <label>Sick Leave (days)<select id="eSick"></select></label>
+      <label>OT Hours<input id="eOt" type="number" min="0" step="0.5" value="0"></label>
+      <label>Allowance (RM)<input id="eAllow" list="amtList" type="number" min="0" step="0.01" value="0"></label>
+      <label>Medical (RM, deduct)<input id="eMed" list="amtList" type="number" min="0" step="0.01" value="0"></label>
+      <label>Advance (RM)<input id="eAdv" list="amtList" type="number" min="0" step="0.01" value="0"></label>
+    </div>
+    <datalist id="amtList"></datalist>
+    <div class="preview" id="ePreview"></div>
+    <div class="btns">
+      <button class="btn ok" id="eSave">Save to payroll</button>
+      <button class="btn alt" id="eClear">Clear form</button>
+    </div>
+    <p class="muted">Picking a staff loads their saved entry (or their usual defaults) so you only change what is different this month.</p>
+  </div>
+</section>
+
+<!-- ============ LIST ============ -->
+<section id="tab-list" class="hide">
+  <div class="card printme">
+    <h2 id="listTitle">Staff Payroll List</h2>
+    <div class="btns noprint" style="margin:0 0 12px">
+      <button class="btn ok" id="bAddAll">Add all staff with usual values</button>
+      <button class="btn alt" id="bPdfView">View PDF</button>
+      <button class="btn" id="bPdf">Download PDF</button>
+      <button class="btn alt" id="bXlsxView">View Excel</button>
+      <button class="btn" id="bXlsx">Download Excel</button>
+      <button class="btn alt" id="bPrint">Print</button>
+    </div>
+    <div class="scroll"><table id="listTable"></table></div>
+    <p class="muted noprint">All amounts in RM.</p>
+  </div>
+</section>
+
+<!-- ============ PAYSLIP ============ -->
+<section id="tab-slip" class="hide">
+  <div class="card noprint">
+    <h2>Payslip — half A4 (A5)</h2>
+    <label style="max-width:360px">Select Staff<select id="sStaff"></select></label>
+    <div class="btns">
+      <button class="btn alt" id="sPdfView">View payslip (PDF)</button>
+      <button class="btn alt" id="sPdfAllView">View all payslips (PDF)</button>
+      <button class="btn" id="sPrint">Print this payslip (A5)</button>
+      <button class="btn" id="sPrintAll">Print all payslips (2 per A4 sheet)</button>
+    </div>
+    <p class="muted">Logo, company name and address come from <b>Settings → Company details</b>. In the print window choose
+      <b>Save as PDF</b> to get a PDF. "2 per A4" prints two payslips on each A4 sheet with a dashed cutting line.</p>
+  </div>
+  <div class="slipWrap"><div id="slip"></div></div>
+</section>
+
+<!-- ============ SAVED RECORDS ============ -->
+<section id="tab-records" class="hide">
+  <div class="card">
+    <h2>Saved records — every save gets its own Entry ID</h2>
+    <div class="grid" style="max-width:720px">
+      <label>Search (Entry ID, name or month)<input id="rSearch" placeholder="e.g. PR-00012 or Thana"></label>
+      <label>Show<select id="rShow"><option value="all">All records</option><option value="current">Current only</option><option value="old">Replaced / removed only</option></select></label>
+    </div>
+    <div class="btns" style="margin-bottom:12px"><button class="btn alt" id="rXlsxView">View records (Excel)</button><button class="btn" id="rXlsx">Download records (Excel)</button></div>
+    <div class="scroll"><table id="recTable"></table></div>
+    <p class="muted">"Current" = the record used in this month's payroll. Saving the same staff again creates a new Entry ID; the older one is kept here as "Replaced".</p>
+  </div>
+</section>
+
+<!-- ============ STAFF ============ -->
+<section id="tab-staff" class="hide">
+  <div class="card">
+    <h2>Add / edit staff</h2>
+    <div class="grid">
+      <label>Emp ID<input id="mId"></label>
+      <label>Staff Name<input id="mName"></label>
+      <label>Group<select id="mGroup"><option>NP Worker</option><option>WP Worker</option></select></label>
+      <label>Designation<input id="mDesig"></label>
+      <label>Basic Salary (RM)<input id="mBasic" type="number" min="0" step="0.01"></label>
+      <label>Daily Rate (RM) — blank = Basic ÷ 26<input id="mDaily" type="number" min="0" step="0.01"></label>
+      <label>OT Rate / hour (RM)<input id="mOtRate" type="number" min="0" step="0.01"></label>
+      <label>Usual Allowance (RM)<input id="mAllow" type="number" min="0" step="0.01"></label>
+      <label>Bank<input id="mBank"></label>
+      <label>Account No<input id="mAcc"></label>
+    </div>
+    <div class="btns">
+      <button class="btn ok" id="mSave">Save staff</button>
+      <button class="btn alt" id="mClear">Clear</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2 id="staffCount">Staff list</h2>
+    <p class="muted" style="margin-top:-6px">When someone leaves, click <b>Resign</b>: they disappear from the Staff Name dropdown and "Add all staff",
+      but their records and this month's final salary are kept. <b>Delete</b> removes them completely.</p>
+    <div class="scroll"><table id="staffTable"></table></div>
+  </div>
+  <div class="card">
+    <h2 id="resignedCount">Resigned staff</h2>
+    <div class="scroll"><table id="resignedTable"></table></div>
+  </div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section id="tab-settings" class="hide">
+  <div class="card">
+    <h2>Data &amp; backup</h2>
+    <p class="note">Your data is saved only in this browser on this computer. Nothing is sent to GitHub or anywhere else.
+      To load your staff list, click <b>Restore backup</b> and choose your staff file (for example <i>DYS_staff.json</i>).
+      Use <b>Backup</b> to save a file you can restore on another computer or browser. Never upload these files to GitHub.</p>
+    <div class="btns">
+      <label class="btn ok" style="flex-direction:row;color:#fff;font-size:14px;cursor:pointer">Restore backup / load staff file<input id="dRestore" type="file" accept=".json" hidden></label>
+      <button class="btn" id="dBackup">Backup (download file)</button>
+      <button class="btn alt" id="dNewMonth">Start new month (saved records are kept)</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Company details (shown on payslips and reports)</h2>
+    <div class="grid" id="coGrid">
+      <label>Company Name<input id="coName"></label>
+      <label>Company Reg. No. (SSM)<input id="coReg" placeholder="e.g. 201901234567 (1234567-X)"></label>
+      <label style="grid-column:span 2">Address<textarea id="coAddr" rows="3" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--input);color:var(--ink);resize:vertical" placeholder="Street, postcode, city, state"></textarea></label>
+      <label>Phone<input id="coPhone"></label>
+      <label>Email<input id="coEmail"></label>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px">
+      <img id="logoPrev" class="logoPrev" alt="Logo preview" hidden>
+      <label class="btn alt" style="flex-direction:row;color:var(--brand);font-size:14px;cursor:pointer">Upload logo<input id="coLogo" type="file" accept="image/*" hidden></label>
+      <button class="btn del" id="coLogoDel" hidden>Remove logo</button>
+      <span class="muted">PNG or JPG. It is resized automatically and saved in this browser only.</span>
+    </div>
+    <div class="btns"><button class="btn ok" id="coSave">Save company details</button></div>
+  </div>
+  <div class="card">
+    <h2>Payroll settings</h2>
+    <div class="grid" id="setGrid"></div>
+    <div class="btns">
+      <button class="btn ok" id="setSave">Save settings</button>
+      <button class="btn alt" id="setReset">Restore default settings</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>How salary is calculated</h2>
+    <div class="note">
+      Absent days = Working days − Days Worked − Sick Leave. Earned Basic = Basic − Absent days × Daily rate (Basic ÷ 26, or the staff's own daily rate).<br>
+      OT Pay = OT Hours × the staff's OT Rate (RM / hour) from Staff Master. Gross = Earned Basic + OT Pay + Allowance.<br>
+      Net Salary = Gross − (Medical + Advance).
+    </div>
+  </div>
+</section>
+</main>
+
+<script>window.PRELOAD = {"settings": {"company": "Contract worker", "month": "Nov 2026", "workDays": 26, "hoursDay": 8, "otX": 1.5, "ceiling": 6000, "epfThreshold": 5000, "epf": [["Below 60 (11%)", 11.0, 13.0, 12.0], ["60 & above", 0.0, 4.0, 4.0], ["Foreign worker (2%)", 2.0, 2.0, 2.0], ["Not contributing", 0.0, 0.0, 0.0]], "socso": [["Cat 1 (below 60)", 0.5, 1.75], ["Cat 2 (60 & above)", 0.0, 1.25], ["Foreign worker (1.25%)", 1.25, 0.0], ["Not contributing", 0.0, 0.0]], "eis": [["Yes", 0.2, 0.2], ["No", 0.0, 0.0]], "l24": [["Yes", 0.75], ["No", 0.0]]}, "staff": [], "entries": {}};</script>
+<script>
+const KEY = "hr-payroll-v2";
+const APP_VERSION = "Version 1.8 — 9 Oct 2026";
+const DEFAULTS = {
+  company: "Your Company", month: "October 2026",
+  workDays: 26, hoursDay: 8, otX: 1.5, ceiling: 6000, epfThreshold: 5000,
+  epf: [["Below 60 (11%)", 11, 13, 12], ["60 & above", 0, 4, 4], ["Foreign worker (2%)", 2, 2, 2], ["Not contributing", 0, 0, 0]],
+  socso: [["Cat 1 (below 60)", 0.5, 1.75], ["Cat 2 (60 & above)", 0, 1.25], ["Foreign worker (1.25%)", 1.25, 0], ["Not contributing", 0, 0]],
+  eis: [["Yes", 0.2, 0.2], ["No", 0, 0]],
+  l24: [["Yes", 0.75], ["No", 0]],
+};
+
+let db;
+function blankDb() { return { settings: structuredClone(DEFAULTS), staff: [], entries: {}, records: [], seq: 0 }; }
+function load() {
+  try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
+  if (!db || !db.settings) {
+    // A private copy of this page can carry its own staff list in window.PRELOAD (see make_local_app.py).
+    db = window.PRELOAD ? structuredClone(window.PRELOAD) : blankDb();
+    if (window.PRELOAD) save();
+  }
+  if (db.settings.company === "DYS Metal Engineering Sdn Bhd") { db.settings.company = "Contract worker"; save(); }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast("Could not save in this browser. Use Backup to keep your data.", "err"); } }
+load();
+
+const $ = id => document.getElementById(id);
+const r2 = x => Math.round((x + 1e-9) * 100) / 100;
+const n05 = x => Math.floor(Math.round(x * 1e6) / 1e6 * 20 + 0.5) / 20;
+const rm = v => Math.abs(v) < 0.005 ? "-" : v.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const find = (tbl, name) => tbl.find(x => x[0] === name) || [name, 0, 0, 0];
+
+// ---------------- click feedback: ripple on every button, toast messages, flash on saved items
+document.body.insertAdjacentHTML("beforeend", '<div id="toasts" aria-live="polite"></div>');
+function toast(msg, kind = "ok") {
+  const t = document.createElement("div");
+  t.className = "toast " + kind;
+  t.innerHTML = `<b>${kind === "ok" ? "✓" : kind === "err" ? "!" : "i"}</b><span>${esc(msg)}</span>`;
+  $("toasts").appendChild(t);
+  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, kind === "err" ? 4000 : 2600);
+}
+function ask(title, message, { ok = "Yes", danger = false, input = null, inputType = "text" } = {}) {
+  return new Promise(resolve => {
+    const box = document.createElement("div"); box.id = "askBox";
+    box.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(message)}</p>
+      ${input !== null ? `<input id="askInput" type="${inputType}" value="${esc(input)}">` : ""}
+      <div class="btns"><button class="btn alt" data-a="no">Cancel</button><button class="btn ${danger ? "danger" : "ok"}" data-a="yes">${esc(ok)}</button></div></div>`;
+    document.body.appendChild(box);
+    const field = box.querySelector("#askInput");
+    const done = yes => { box.remove(); document.removeEventListener("keydown", key); resolve(yes ? (field ? field.value.trim() : true) : (field ? null : false)); };
+    const key = ev => { if (ev.key === "Escape") done(false); if (ev.key === "Enter") done(true); };
+    document.addEventListener("keydown", key);
+    box.addEventListener("click", ev => { const a = ev.target.closest("[data-a]"); if (a) done(a.dataset.a === "yes"); else if (ev.target === box) done(false); });
+    (field || box.querySelector('[data-a="yes"]')).focus();
+  });
+}
+// Move the cursor to the next box automatically: dropdowns jump as soon as a value is picked,
+// typing boxes jump on Enter (or when a suggested amount is picked). After the last box, focus the Save button.
+function autoAdvance(container, saveBtn) {
+  const fields = () => [...container.querySelectorAll("input, select, textarea")].filter(f => !f.disabled && f.type !== "hidden" && f.offsetParent !== null);
+  const next = from => {
+    const list = fields(), i = list.indexOf(from);
+    const to = list[i + 1];
+    if (to) { to.focus(); if (to.tagName === "INPUT" && to.select) try { to.select(); } catch (e) {} }
+    else if (saveBtn) { saveBtn.focus(); saveBtn.classList.remove("pop"); void saveBtn.offsetWidth; saveBtn.classList.add("pop"); }
+  };
+  // select the old value when a box gets the cursor, so typing replaces it (e.g. "0" -> "150", not "1500")
+  container.addEventListener("focusin", ev => { const f = ev.target; if (f.tagName === "INPUT" && f.type !== "date") setTimeout(() => { try { f.select(); } catch (e) {} }, 0); });
+  container.addEventListener("change", ev => { if (ev.target.tagName === "SELECT") next(ev.target); });
+  container.addEventListener("input", ev => { if (ev.inputType === "insertReplacementText") next(ev.target); });
+  container.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" && (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT")) { ev.preventDefault(); next(ev.target); }
+  });
+}
+function flash(el) { if (!el) return; el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+document.addEventListener("click", ev => {
+  const b = ev.target.closest(".btn, nav button");
+  if (!b) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height);
+  const w = document.createElement("span");
+  w.className = "ripple";
+  w.style.cssText = `width:${d}px;height:${d}px;left:${(ev.clientX || r.left + r.width / 2) - r.left - d / 2}px;top:${(ev.clientY || r.top + r.height / 2) - r.top - d / 2}px`;
+  b.appendChild(w); setTimeout(() => w.remove(), 600);
+  b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+}, true);
+
+function calc(st, e) {
+  const s = db.settings, basic = +st.basic || 0;
+  const absent = Math.max(0, s.workDays - (+e.days || 0) - (+e.sick || 0));
+  const daily = +st.dailyRate || r2(basic / s.workDays);
+  const earned = r2(Math.max(0, basic - absent * daily));
+  const otPay = r2((+e.ot || 0) * (+st.otRate || 0));
+  const allow = +e.allow || 0, med = +e.med || 0, adv = +e.adv || 0;
+  const gross = r2(earned + otPay + allow);
+  const totalDed = r2(med + adv);
+  return { basic, absent, earned, otPay, allow, gross, med, adv, totalDed, net: r2(gross - totalDed) };
+}
+function defaultEntry(st) {
+  const s = db.settings;
+  return { days: s.workDays, sick: 0, ot: 0, allow: +st.allow || 0, med: 0, adv: 0 };
+}
+// Every save creates a new record with its own Entry ID (PR-00001, PR-00002, ...). IDs are never reused.
+function newRecord(st, e) {
+  db.records = db.records || []; db.seq = (db.seq || 0) + 1;
+  const rid = "PR-" + String(db.seq).padStart(5, "0");
+  const c = calc(st, e);
+  e.rid = rid;
+  db.records.push({ rid, at: new Date().toISOString(), month: db.settings.month, staffId: st.id, name: st.name,
+                    entry: { ...e }, gross: c.gross, totalDed: c.totalDed, net: c.net });
+  return rid;
+}
+function recStatus(r) {
+  const cur = db.entries[r.staffId];
+  if (cur && cur.rid === r.rid) return "Current";
+  if (db.records.some(x => x.staffId === r.staffId && x.month === r.month && x.at > r.at)) return "Replaced";
+  return r.month !== db.settings.month ? "Final (past month)" : "Removed";
+}
+function migrate() {   // give older saved entries an Entry ID
+  db.records = db.records || []; db.seq = db.seq || 0;
+  let n = 0;
+  db.staff.forEach(st => { const e = db.entries[st.id]; if (e && !e.rid) { newRecord(st, e); n++; } });
+  if (n) save();
+}
+function rows() {
+  return db.staff.filter(st => db.entries[st.id]).map(st => ({ st, e: db.entries[st.id], c: calc(st, db.entries[st.id]) }));
+}
+
+// ---------------- dropdowns
+function opts(sel, values) { sel.innerHTML = values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); }
+const isActive = s => s.status !== "Resigned";
+const fmtDate = d => d ? new Date(d + "T00:00").toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" }) : "-";
+function refreshDropdowns() {
+  const lab = s => `${s.name} (${s.id})`;
+  const active = db.staff.filter(isActive), finalPay = db.staff.filter(s => !isActive(s) && db.entries[s.id]);
+  const groups = [...new Set(active.map(s => s.group || "Staff"))];
+  const opt = s => `<option value="${esc(s.id)}">${esc(lab(s))}${db.entries[s.id] ? " ✓" : ""}</option>`;
+  $("eStaff").innerHTML = `<option value="">— Select staff —</option>` + groups.map(g =>
+    `<optgroup label="${esc(g)}">` + active.filter(s => (s.group || "Staff") === g).map(opt).join("") + `</optgroup>`).join("") +
+    (finalPay.length ? `<optgroup label="Resigned (final salary)">${finalPay.map(opt).join("")}</optgroup>` : "");
+  const done = rows().map(r => r.st);
+  $("sStaff").innerHTML = done.length ? done.map(s => `<option value="${esc(s.id)}">${esc(lab(s))}</option>`).join("") : `<option value="">No payroll saved yet</option>`;
+  const s = db.settings;
+  $("hdrCompany").textContent = s.company;
+  $("hdrLogo").hidden = !s.logo; if (s.logo) $("hdrLogo").src = s.logo;
+  $("hdrMonth").textContent = "Monthly Payroll — " + s.month;
+  document.title = "HR Payroll — " + s.month;
+}
+opts($("eDays"), [...Array(32).keys()]);
+opts($("eSick"), [...Array(32).keys()]);
+$("amtList").innerHTML = [...[...Array(41).keys()].map(i => i * 25), ...[...Array(40).keys()].map(i => 1100 + i * 100)].map(v => `<option value="${v}">`).join("");
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hide", s.id !== "tab-" + b.dataset.tab));
+  render();
+});
+
+// ---------------- key in
+const F = ["days", "sick", "ot", "allow", "med", "adv"];
+const fid = k => "e" + k[0].toUpperCase() + k.slice(1);
+function formEntry() { const e = {}; F.forEach(k => e[k] = $(fid(k)).value); return e; }
+function fillForm(e) {
+  e = e || { days: db.settings.workDays, sick: 0, ot: 0, allow: 0, med: 0, adv: 0 };
+  F.forEach(k => $(fid(k)).value = e[k]);
+  preview();
+}
+function preview() {
+  const st = db.staff.find(s => s.id === $("eStaff").value);
+  if (!st) { $("ePreview").innerHTML = db.staff.length ? `<div><span>Choose a staff name to begin.</span></div>`
+    : `<div style="grid-column:1/-1"><span>No staff yet. Go to <b>Settings → Restore backup / load staff file</b> to load your staff list, or add staff in <b>Staff Master</b>.</span></div>`; return; }
+  const c = calc(st, formEntry());
+  const items = [["Basic Salary", c.basic], ["Absent Days", c.absent], ["Earned Basic", c.earned], ["OT Pay", c.otPay], ["Gross Pay", c.gross],
+    ["Total Deductions", c.totalDed], ["NET SALARY", c.net]];
+  $("ePreview").innerHTML = items.map(([k, v]) => `<div><span>${k}</span><b>${k === "Absent Days" ? v : rm(v)}</b></div>`).join("");
+}
+$("eStaff").onchange = () => { const st = db.staff.find(s => s.id === $("eStaff").value); fillForm(st ? (db.entries[st.id] || defaultEntry(st)) : null); };
+F.forEach(k => $(fid(k)).addEventListener("input", preview));
+$("eSave").onclick = () => {
+  const id = $("eStaff").value;
+  if (!id) return toast("Please select a staff name.", "err");
+  const e = formEntry();
+  if ((+e.days) + (+e.sick) > 31) return toast("Days Worked + Sick Leave cannot exceed 31.", "err");
+  if (["ot", "allow", "med", "adv"].some(k => +e[k] < 0)) return toast("OT hours and amounts cannot be negative.", "err");
+  const st = db.staff.find(x => x.id === id);
+  e.otRate = +st.otRate || 0;   // kept with the record so history shows the rate used
+  const replaced = db.entries[id] && db.entries[id].rid;
+  const rid = newRecord(st, e);
+  db.entries[id] = e; save(); refreshDropdowns();
+  flash($("ePreview"));
+  toast(`Saved as ${rid} — ${st.name}, net RM ${rm(calc(st, e).net)}${replaced ? ` (replaces ${replaced})` : ""}`);
+  setTimeout(() => { $("eStaff").value = ""; fillForm(); $("eStaff").focus(); }, 400);
+};
+$("eClear").onclick = () => { $("eStaff").value = ""; fillForm(); toast("Form cleared.", "info"); };
+
+// ---------------- list
+const COLS = [["No"], ["Emp ID"], ["Staff Name"], ["Group"], ["Basic", "basic"], ["Days"], ["Sick"], ["Absent"], ["OT Hrs"],
+  ["Allowance", "allow"], ["Earned Basic", "earned"], ["OT Pay", "otPay"], ["Gross", "gross"],
+  ["Medical", "med"], ["Advance", "adv"],
+  ["Total Ded.", "totalDed"], ["NET SALARY", "net"], ["Entry ID"]];
+const CNT = [5, 6, 7, 8];          // count-like columns (no RM format)
+const NETC = COLS.findIndex(c => c[1] === "net");
+function tableData() {
+  const rs = rows();
+  const body = rs.map(({ st, e, c }, i) => [i + 1, st.id, st.name + (isActive(st) ? "" : " (Resigned)"), st.group || "", c.basic, +e.days, +e.sick, c.absent, +e.ot || 0,
+    c.allow, c.earned, c.otPay, c.gross, c.med, c.adv,
+    c.totalDed, c.net, e.rid || ""]);
+  const tot = COLS.map((col, j) => (col[1] || CNT.includes(j)) ? r2(body.reduce((a, r) => a + r[j], 0)) : "");
+  tot[2] = `TOTAL (${body.length} staff)`;
+  return { rs, body, tot };
+}
+function renderList() {
+  const { rs, body, tot } = tableData();
+  $("listTitle").textContent = `${db.settings.company} — Staff Payroll List — ${db.settings.month}`;
+  const cell = (v, j) => typeof v === "number"
+    ? `<td class="${j === 0 || CNT.includes(j) ? "c" : "n"}${j === NETC ? " net" : ""}">${j === 0 || CNT.includes(j) ? v : rm(v)}</td>`
+    : `<td>${esc(v)}</td>`;
+  $("listTable").innerHTML = `<thead><tr>${COLS.map(c => `<th>${c[0]}</th>`).join("")}<th class="actcol"></th></tr></thead>
+    <tbody>${body.length ? body.map((r, i) => `<tr>${r.map(cell).join("")}<td class="actcol"><button class="btn sm alt" data-edit="${esc(rs[i].st.id)}">Edit</button> <button class="btn del" data-rm="${esc(rs[i].st.id)}">Remove</button></td></tr>`).join("")
+      : `<tr><td colspan="${COLS.length + 1}" class="c">No entries yet — key in payroll in tab 1, or click "Add all staff with usual values".</td></tr>`}</tbody>
+    <tfoot><tr>${tot.map((v, j) => typeof v === "number" ? `<td class="${CNT.includes(j) ? "c" : "n"}">${CNT.includes(j) ? v : rm(v)}</td>` : `<td>${esc(v)}</td>`).join("")}<td class="actcol"></td></tr></tfoot>`;
+  $("listTable").querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
+    const st = db.staff.find(x => x.id === b.dataset.rm), e = db.entries[b.dataset.rm];
+    if (!await ask("Remove from payroll?", `Remove ${st ? st.name : b.dataset.rm} from the ${db.settings.month} payroll? The saved record ${e && e.rid ? e.rid : ""} stays in Saved Records.`, { ok: "Remove", danger: true })) return;
+    const row = b.closest("tr"); row.style.transition = "opacity .25s, transform .25s"; row.style.opacity = "0"; row.style.transform = "translateX(30px)";
+    setTimeout(() => { delete db.entries[b.dataset.rm]; save(); refreshDropdowns(); renderList(); toast(`${st ? st.name : "Staff"} removed from this month's payroll.`, "info"); }, 250);
+  });
+  $("listTable").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => {
+    document.querySelector('nav button[data-tab="entry"]').click();
+    $("eStaff").value = b.dataset.edit; fillForm(db.entries[b.dataset.edit]); flash($("eStaff").closest(".card")); toast("Editing — change the values and click Save.", "info");
+  });
+}
+$("bAddAll").onclick = async () => {
+  const todo = db.staff.filter(s => isActive(s) && !db.entries[s.id]);
+  if (!todo.length) return toast(db.staff.length ? "All staff are already in this month's payroll." : "No staff yet. Load your staff file in Settings first.", "err");
+  if (!await ask("Add all staff?", `Add ${todo.length} staff with full attendance and their usual allowance/PCB? You can then edit anyone who was absent or did OT.`, { ok: "Add all" })) return;
+  const ids = todo.map(s => { const e = defaultEntry(s); const rid = newRecord(s, e); db.entries[s.id] = e; return rid; });
+  save(); refreshDropdowns(); renderList();
+  toast(`${todo.length} staff added — Entry IDs ${ids[0]} to ${ids[ids.length - 1]}.`); $("listTable").querySelectorAll("tbody tr").forEach(flash);
+};
+const fileBase = () => "Payroll_" + db.settings.month.replace(/\s+/g, "_");
+$("bPrint").onclick = () => {
+  const card = $("listTable").closest(".card").cloneNode(true);
+  card.querySelectorAll(".noprint, .actcol").forEach(n => n.remove());
+  printJob("list-print", `<div style="padding:0">${card.innerHTML}</div>`, "size: A3 landscape; margin: 10mm;");
+};
+function listWb() {
+  const { body, tot } = tableData();
+  const aoa = [[db.settings.company], ["Monthly Payroll — " + db.settings.month], [], COLS.map(c => c[0]), ...body, tot];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = COLS.map((c, j) => ({ wch: j === 2 ? 32 : Math.max(9, c[0].length + 2) }));
+  const ws2 = XLSX.utils.json_to_sheet(db.staff.map(s => ({ "Emp ID": s.id, "Staff Name": s.name, Group: s.group, Designation: s.desig,
+    "Basic Salary": +s.basic, "Daily Rate": s.dailyRate || "", "OT Rate/hr": s.otRate || "", Bank: s.bank, "Account No": s.acc })));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Payroll");
+  XLSX.utils.book_append_sheet(wb, ws2, "Employees");
+  return wb;
+}
+const noXlsx = () => !window.XLSX && (toast("Excel library did not load. Check your internet connection.", "err"), true);
+const noPdf = () => !window.jspdf && (toast("PDF library did not load. Check your internet connection, or use Print → Save as PDF.", "err"), true);
+$("bXlsx").onclick = () => { if (noXlsx()) return; XLSX.writeFile(listWb(), fileBase() + ".xlsx"); toast("Excel downloaded: " + fileBase() + ".xlsx"); };
+$("bXlsxView").onclick = () => { if (!noXlsx()) viewExcel(listWb(), fileBase() + ".xlsx"); };
+function listPdf() {
+  const { body, tot } = tableData();
+  const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a3" });
+  let x0 = 10;
+  if (db.settings.logo) { try { const p = doc.getImageProperties(db.settings.logo); const h = 16, w = Math.min(40, p.width / p.height * h); doc.addImage(db.settings.logo, x0, 7, w, h); x0 += w + 4; } catch (e) {} }
+  doc.setFontSize(16); doc.setTextColor(31, 56, 100); doc.text(db.settings.company, x0, 13);
+  doc.setFontSize(8); doc.setTextColor(80); doc.text(coLines().split("\n").join("   |   "), x0, 18);
+  doc.setFontSize(11); doc.setTextColor(0); doc.text("Monthly Payroll — " + db.settings.month + "   (amounts in RM)", x0, 24);
+  const fmt = r => r.map((v, j) => typeof v === "number" ? (j === 0 || CNT.includes(j) ? String(v) : rm(v)) : v);
+  doc.autoTable({
+    startY: 28, head: [COLS.map(c => c[0])], body: body.map(fmt), foot: [fmt(tot)],
+    styles: { fontSize: 6.8, cellPadding: 1.3 }, headStyles: { fillColor: [31, 56, 100], halign: "center" },
+    footStyles: { fillColor: [226, 239, 218], textColor: 0, fontStyle: "bold" },
+    columnStyles: Object.fromEntries(COLS.map((c, j) => [j, { halign: c[1] ? "right" : (j === 0 || CNT.includes(j) ? "center" : "left"),
+      fontStyle: j === NETC ? "bold" : "normal" }])),
+    margin: { left: 6, right: 6 },
+  });
+  let y = doc.lastAutoTable.finalY + 25;
+  if (y > 270) { doc.addPage(); y = 30; }
+  doc.setFontSize(9);
+  [["Prepared by (HR)", 30], ["Checked by", 170], ["Approved by", 310]].forEach(([t, x]) => {
+    doc.line(x, y, x + 60, y); doc.text(t, x, y + 5); doc.text("Date:", x, y + 11);
+  });
+  return doc;
+}
+$("bPdf").onclick = () => { if (noPdf()) return; listPdf().save(fileBase() + ".pdf"); toast("PDF downloaded: " + fileBase() + ".pdf"); };
+$("bPdfView").onclick = () => { if (!noPdf()) viewPdf(listPdf(), fileBase() + ".pdf"); };
+
+// ---------------- payslip (A5 landscape = half of A4)
+function coLines() {
+  const s = db.settings;
+  return [s.coReg ? "Reg. No: " + s.coReg : "", s.address || "", [s.phone ? "Tel: " + s.phone : "", s.email ? "Email: " + s.email : ""].filter(Boolean).join("   ")].filter(Boolean).join("\n");
+}
+function slipHTML(st, e) {
+  const c = calc(st, e), s = db.settings;
+  const line = (a, b) => `<tr><td>${a}</td><td class="n">${rm(b)}</td></tr>`;
+  return `<div class="slip">
+    <div class="sh">
+      ${s.logo ? `<img src="${s.logo}" alt="">` : ""}
+      <div class="co"><b>${esc(s.company)}</b><span>${esc(coLines())}</span></div>
+      <div class="tt"><b>PAYSLIP</b><span>${esc(s.month)}</span><span>Entry ID: ${esc(e.rid || "-")}</span></div>
+    </div>
+    <table class="info">
+      <tr><td>Name</td><td>${esc(st.name)}</td><td>Emp ID</td><td>${esc(st.id)}</td></tr>
+      <tr><td>Group</td><td>${esc(st.group || "")}${st.desig ? " / " + esc(st.desig) : ""}</td><td></td><td></td></tr>
+      <tr><td>Bank</td><td>${esc(st.bank || "-")} ${esc(st.acc || "")}</td><td>Days/Sick/Absent/OT</td><td>${e.days} / ${e.sick} / ${c.absent} / ${+e.ot || 0} hrs × RM ${rm(+st.otRate || 0)}</td></tr>
+    </table>
+    <div class="two">
+      <table><thead><tr><th colspan="2">EARNINGS (RM)</th></tr></thead><tbody>
+        ${line("Basic Salary", c.basic)}${line("Less: Absent", c.earned - c.basic)}${line("Overtime Pay", c.otPay)}${line("Allowance", c.allow)}</tbody>
+        <tfoot>${line("Gross Pay", c.gross)}</tfoot></table>
+      <table><thead><tr><th colspan="2">DEDUCTIONS (RM)</th></tr></thead><tbody>
+        ${line("Medical", c.med)}${line("Advance", c.adv)}</tbody>
+        <tfoot>${line("Total Deductions", c.totalDed)}</tfoot></table>
+    </div>
+    <div class="net"><span>NET SALARY</span><b>RM ${rm(c.net)}</b></div>
+    <div class="foot">
+      <span>This is a computer-generated payslip.</span>
+      <span class="sig">Employee signature</span>
+    </div>
+  </div>`;
+}
+function renderSlip() {
+  const id = $("sStaff").value, st = db.staff.find(s => s.id === id), e = db.entries[id];
+  $("slip").innerHTML = st && e ? slipHTML(st, e) : `<p class="muted">Save a payroll entry first.</p>`;
+}
+// Printing: copy what should print into #printArea and set the paper size for this job only.
+function printJob(mode, html, pageCss) {
+  let area = $("printArea"); if (!area) { area = document.createElement("div"); area.id = "printArea"; document.body.appendChild(area); }
+  let st = $("pageStyle"); if (!st) { st = document.createElement("style"); st.id = "pageStyle"; document.head.appendChild(st); }
+  area.innerHTML = html; st.textContent = `@media print { @page { ${pageCss} } }`;
+  document.body.classList.add("printing", mode);
+  const done = () => { document.body.classList.remove("printing", mode); area.innerHTML = ""; window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  setTimeout(() => window.print(), 50);
+}
+$("sStaff").onchange = renderSlip;
+$("sPrint").onclick = () => {
+  const id = $("sStaff").value, st = db.staff.find(s => s.id === id), e = db.entries[id];
+  if (!st || !e) return toast("Save a payroll entry first.", "err");
+  printJob("one-up", slipHTML(st, e), "size: A5 landscape; margin: 0;");
+  toast(`Printing payslip for ${st.name} (A5).`, "info");
+};
+// PDF payslip: A5 landscape (210 × 148 mm); "all" puts two per A4 portrait page with a cutting line.
+function drawSlip(doc, st, e, top) {
+  const c = calc(st, e), s = db.settings, L = 10, R = 200, W = R - L;
+  let x0 = L;
+  if (s.logo) { try { const p = doc.getImageProperties(s.logo); const h = 14, w = Math.min(36, p.width / p.height * h); doc.addImage(s.logo, L, top + 8, w, h); x0 += w + 4; } catch (err) {} }
+  doc.setTextColor(31, 56, 100); doc.setFont(undefined, "bold"); doc.setFontSize(13); doc.text(s.company, x0, top + 13);
+  doc.setFont(undefined, "normal"); doc.setFontSize(7.5); doc.setTextColor(90);
+  coLines().split("\n").forEach((l, i) => doc.text(l, x0, top + 17.5 + i * 3.5));
+  doc.setTextColor(31, 56, 100); doc.setFont(undefined, "bold"); doc.setFontSize(14); doc.text("PAYSLIP", R, top + 13, { align: "right" });
+  doc.setFont(undefined, "normal"); doc.setFontSize(8.5); doc.setTextColor(0);
+  doc.text(s.month, R, top + 18, { align: "right" }); doc.text("Entry ID: " + (e.rid || "-"), R, top + 22, { align: "right" });
+  doc.setDrawColor(31, 56, 100); doc.setLineWidth(0.5); doc.line(L, top + 26, R, top + 26);
+  const info = { fontSize: 8, cellPadding: 1.2, textColor: 0 };
+  doc.autoTable({ startY: top + 28, margin: { left: L, right: 210 - R }, theme: "plain", styles: info,
+    columnStyles: { 0: { textColor: 90, cellWidth: 22 }, 1: { fontStyle: "bold", cellWidth: 73 }, 2: { textColor: 90, cellWidth: 32 }, 3: { fontStyle: "bold" } },
+    body: [["Name", st.name, "Emp ID", st.id],
+           ["Group", (st.group || "") + (st.desig ? " / " + st.desig : ""), "Days / Sick / Absent", `${e.days} / ${e.sick} / ${c.absent}`],
+           ["Bank", ((st.bank || "-") + " " + (st.acc || "")).trim(), "OT", `${+e.ot || 0} hrs × RM ${rm(+st.otRate || 0)}`]] });
+  const y = doc.lastAutoTable.finalY + 2, half = (W - 6) / 2;
+  const box = (x, title, lines, foot) => doc.autoTable({ startY: y, margin: { left: x, right: 210 - x - half }, tableWidth: half,
+    head: [[title, "RM"]], body: lines.map(([a, b]) => [a, rm(b)]), foot: [[foot[0], rm(foot[1])]],
+    styles: { fontSize: 8.5, cellPadding: 1.4 }, headStyles: { fillColor: [31, 56, 100] }, footStyles: { fillColor: [226, 239, 218], textColor: 0 },
+    columnStyles: { 1: { halign: "right" } }, didParseCell: d => { if (d.column.index === 1) d.cell.styles.halign = "right"; } });
+  box(L, "EARNINGS", [["Basic Salary", c.basic], ["Less: Absent", c.earned - c.basic], ["Overtime Pay", c.otPay], ["Allowance", c.allow]], ["Gross Pay", c.gross]);
+  const y1 = doc.lastAutoTable.finalY;
+  box(L + half + 6, "DEDUCTIONS", [["Medical", c.med], ["Advance", c.adv]], ["Total Deductions", c.totalDed]);
+  const ny = Math.max(y1, doc.lastAutoTable.finalY) + 4;
+  doc.setFillColor(31, 56, 100); doc.rect(L, ny, W, 10, "F");
+  doc.setTextColor(255); doc.setFont(undefined, "bold"); doc.setFontSize(11);
+  doc.text("NET SALARY", L + 4, ny + 6.6); doc.text("RM " + rm(c.net), R - 4, ny + 6.6, { align: "right" });
+  doc.setFont(undefined, "normal"); doc.setTextColor(90); doc.setFontSize(7.5);
+  const fy = Math.min(ny + 24, top + 140);
+  doc.text("This is a computer-generated payslip.", L, fy);
+  doc.setDrawColor(120); doc.setLineWidth(0.2); doc.line(R - 55, fy - 4, R, fy - 4); doc.text("Employee signature", R - 55, fy);
+}
+const slipName = st => `Payslip_${st.id}_${db.settings.month.trim().replace(/\s+/g, "_")}.pdf`;
+$("sPdfView").onclick = () => {
+  if (noPdf()) return;
+  const id = $("sStaff").value, st = db.staff.find(s => s.id === id), e = db.entries[id];
+  if (!st || !e) return toast("Save a payroll entry first.", "err");
+  const doc = new jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a5" });
+  drawSlip(doc, st, e, 0); viewPdf(doc, slipName(st));
+};
+$("sPdfAllView").onclick = () => {
+  if (noPdf()) return;
+  const rs = rows();
+  if (!rs.length) return toast("No payroll entries yet.", "err");
+  const doc = new jspdf.jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  rs.forEach(({ st, e }, i) => {
+    if (i && i % 2 === 0) doc.addPage();
+    const top = i % 2 ? 148.5 : 0;
+    drawSlip(doc, st, e, top);
+    if (i % 2 === 0) { doc.setDrawColor(150); doc.setLineWidth(0.2); doc.setLineDashPattern([2, 2], 0); doc.line(0, 148.5, 210, 148.5); doc.setLineDashPattern([], 0); }
+  });
+  viewPdf(doc, `Payslips_${db.settings.month.trim().replace(/\s+/g, "_")}.pdf`);
+};
+$("sPrintAll").onclick = () => {
+  const rs = rows();
+  if (!rs.length) return toast("No payroll entries to print yet.", "err");
+  printJob("two-up", rs.map(({ st, e }) => slipHTML(st, e)).join(""), "size: A4 portrait; margin: 0;");
+  toast(`Printing ${rs.length} payslips — 2 per A4 sheet.`, "info");
+};
+
+// ---------------- staff master
+const M = { id: "mId", name: "mName", group: "mGroup", desig: "mDesig", basic: "mBasic", dailyRate: "mDaily", otRate: "mOtRate",
+  allow: "mAllow", bank: "mBank", acc: "mAcc" };
+const NUMF = ["basic", "dailyRate", "otRate", "allow"];
+let editingId = null;
+function clearStaffForm() {
+  Object.entries(M).forEach(([k, i]) => { if ($(i).tagName !== "SELECT") $(i).value = ""; else $(i).selectedIndex = 0; });
+  editingId = null; $("mId").disabled = false;
+}
+$("mClear").onclick = () => { clearStaffForm(); toast("Form cleared.", "info"); };
+$("mSave").onclick = () => {
+  const s = {}; Object.entries(M).forEach(([k, i]) => s[k] = $(i).value.trim());
+  if (!s.id || !s.name) return toast("Emp ID and Staff Name are required.", "err");
+  if (s.basic === "" || !(+s.basic >= 0)) return toast("Enter a valid basic salary.", "err");
+  NUMF.forEach(k => s[k] = s[k] === "" ? null : +s[k]);
+  const i = db.staff.findIndex(x => x.id === (editingId || s.id));
+  if (!editingId && i >= 0) return toast("Emp ID already exists. Click Edit on that staff instead.", "err");
+  if (i >= 0) db.staff[i] = { ...db.staff[i], ...s }; else db.staff.push(s);
+  save(); clearStaffForm(); refreshDropdowns(); renderStaff();
+  toast(`${s.name} saved.`); const row = [...$("staffTable").querySelectorAll("tbody tr")].find(r => r.cells[0].textContent === s.id); flash(row);
+};
+function renderStaff() {
+  const active = db.staff.filter(isActive), gone = db.staff.filter(s => !isActive(s));
+  $("staffCount").textContent = `Staff list — ${active.length} active`;
+  $("resignedCount").textContent = `Resigned staff — ${gone.length}`;
+  $("staffTable").innerHTML = `<thead><tr><th>Emp ID</th><th>Name</th><th>Group</th><th>Basic (RM)</th><th>Daily Rate</th><th>OT Rate/hr</th><th>Usual Allow.</th><th></th></tr></thead><tbody>` +
+    (active.length ? active.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.group)}</td><td class="n">${rm(+s.basic)}</td>
+      <td class="n">${s.dailyRate ? rm(+s.dailyRate) : "auto"}</td><td class="n">${s.otRate ? rm(+s.otRate) : "-"}</td>
+      <td class="n">${rm(+s.allow || 0)}</td>
+      <td><button class="btn sm alt" data-e="${esc(s.id)}">Edit</button> <button class="btn sm alt" data-r="${esc(s.id)}">Resign</button> <button class="btn del" data-d="${esc(s.id)}">Delete</button></td></tr>`).join("")
+      : `<tr><td colspan="8" class="c">No active staff. Load your staff file in Settings, or add staff above.</td></tr>`) + "</tbody>";
+  $("resignedTable").innerHTML = `<thead><tr><th>Emp ID</th><th>Name</th><th>Group</th><th>Basic (RM)</th><th>Last working day</th><th>Reason</th><th>This month</th><th></th></tr></thead><tbody>` +
+    (gone.length ? gone.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.group)}</td><td class="n">${rm(+s.basic)}</td>
+      <td class="c">${esc(fmtDate(s.resignDate))}</td><td>${esc(s.resignReason || "-")}</td>
+      <td class="c">${db.entries[s.id] ? "Final salary " + esc(db.entries[s.id].rid || "") : "-"}</td>
+      <td><button class="btn sm alt" data-back="${esc(s.id)}">Re-activate</button> <button class="btn del" data-d="${esc(s.id)}">Delete permanently</button></td></tr>`).join("")
+      : `<tr><td colspan="8" class="c">No resigned staff.</td></tr>`) + "</tbody>";
+
+  $("staffTable").querySelectorAll("[data-e]").forEach(b => b.onclick = () => {
+    const s = db.staff.find(x => x.id === b.dataset.e); Object.entries(M).forEach(([k, i]) => $(i).value = s[k] ?? "");
+    editingId = s.id; $("mId").disabled = true; window.scrollTo({ top: 0, behavior: "smooth" }); flash($("mId").closest(".card")); toast(`Editing ${s.name}.`, "info");
+  });
+  $("staffTable").querySelectorAll("[data-r]").forEach(b => b.onclick = async () => {
+    const st = db.staff.find(x => x.id === b.dataset.r);
+    const date = await ask("Staff resigned", `${st.name} will be moved to Resigned staff and hidden from the Staff Name dropdown and "Add all staff". ` +
+      `${db.entries[st.id] ? "Their " + db.settings.month + " entry stays for the final salary. " : ""}Last working day:`,
+      { ok: "Mark as resigned", danger: true, input: new Date().toISOString().slice(0, 10), inputType: "date" });
+    if (date === null) return;
+    const reason = await ask("Reason (optional)", `Reason for ${st.name} leaving, e.g. resigned, contract ended, terminated. Leave blank to skip.`, { ok: "Save", input: "" });
+    st.status = "Resigned"; st.resignDate = date; st.resignReason = reason || "";
+    save(); refreshDropdowns(); renderStaff(); flash($("resignedTable").querySelector(`tr:has([data-back="${CSS.escape(st.id)}"])`));
+    toast(`${st.name} marked as resigned${date ? " (last day " + fmtDate(date) + ")" : ""}.`, "info");
+  });
+  $("resignedTable").querySelectorAll("[data-back]").forEach(b => b.onclick = async () => {
+    const st = db.staff.find(x => x.id === b.dataset.back);
+    if (!await ask("Re-activate staff?", `Bring ${st.name} back to the active staff list?`, { ok: "Re-activate" })) return;
+    delete st.status; delete st.resignDate; delete st.resignReason;
+    save(); refreshDropdowns(); renderStaff(); toast(`${st.name} is active again.`);
+  });
+  document.querySelectorAll("#staffTable [data-d], #resignedTable [data-d]").forEach(b => b.onclick = async () => {
+    const st = db.staff.find(x => x.id === b.dataset.d);
+    if (!await ask("Delete staff permanently?", `Delete ${st ? st.name : b.dataset.d} from the staff list and this month's payroll? This cannot be undone ` +
+      `(Saved Records are kept). If the person has resigned, use Resign instead.`, { ok: "Delete", danger: true })) return;
+    db.staff = db.staff.filter(x => x.id !== b.dataset.d); delete db.entries[b.dataset.d];
+    save(); refreshDropdowns(); renderStaff(); toast(`${st ? st.name : "Staff"} deleted.`, "info");
+  });
+}
+
+// ---------------- company details
+const CO = { company: "coName", coReg: "coReg", address: "coAddr", phone: "coPhone", email: "coEmail" };
+function renderCompany() {
+  Object.entries(CO).forEach(([k, i]) => $(i).value = db.settings[k] || "");
+  $("logoPrev").hidden = $("coLogoDel").hidden = !db.settings.logo;
+  if (db.settings.logo) $("logoPrev").src = db.settings.logo;
+}
+$("coSave").onclick = () => {
+  if (!$("coName").value.trim()) return toast("Company name is required.", "err");
+  Object.entries(CO).forEach(([k, i]) => db.settings[k] = $(i).value.trim());
+  save(); refreshDropdowns(); renderSlip(); toast("Company details saved.");
+};
+$("coLogo").onchange = ev => {
+  const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+  if (!f.type.startsWith("image/")) return toast("Please choose an image file (PNG or JPG).", "err");
+  const img = new Image();
+  img.onload = () => {   // shrink to max 500 x 200 px so it stays small in browser storage
+    const k = Math.min(1, 500 / img.width, 200 / img.height), cv = document.createElement("canvas");
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    db.settings.logo = cv.toDataURL("image/png"); URL.revokeObjectURL(img.src);
+    save(); renderCompany(); refreshDropdowns(); renderSlip(); toast("Logo uploaded.");
+  };
+  img.onerror = () => toast("Could not read that image.", "err");
+  img.src = URL.createObjectURL(f);
+};
+$("coLogoDel").onclick = async () => {
+  if (!await ask("Remove logo?", "The logo will be removed from payslips and reports.", { ok: "Remove", danger: true })) return;
+  delete db.settings.logo; save(); renderCompany(); refreshDropdowns(); renderSlip(); toast("Logo removed.", "info");
+};
+
+// ---------------- settings
+const SETF = [["month", "Payroll Month", "text"], ["workDays", "Working Days / Month", "number"]];
+function renderSettings() {
+  const s = db.settings;
+  $("setGrid").innerHTML = SETF.map(([k, l, t]) => `<label>${l}<input data-s="${k}" type="${t}" step="any" value="${esc(s[k])}"></label>`).join("");
+}
+$("setSave").onclick = () => {
+  document.querySelectorAll("[data-s]").forEach(i => db.settings[i.dataset.s] = i.type === "number" ? +i.value : i.value);
+  if (!(db.settings.workDays > 0)) return toast("Working days must be above 0.", "err");
+  document.querySelectorAll("[data-g]").forEach(i => db.settings[i.dataset.g][+i.dataset.i][+i.dataset.j] = +i.value);
+  save(); refreshDropdowns(); toast("Settings saved.");
+};
+$("setReset").onclick = async () => {
+  if (!await ask("Restore default settings?", "Working days go back to the default. Company name and month are kept.", { ok: "Restore" })) return;
+  const { company, month } = db.settings; db.settings = { ...structuredClone(DEFAULTS), company, month };
+  save(); refreshDropdowns(); renderSettings(); toast("Default settings restored.");
+};
+$("dBackup").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: "application/json" }));
+  a.download = fileBase() + "_backup.json"; a.click(); toast("Backup downloaded.");
+};
+$("dRestore").onchange = ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  f.text().then(async t => {
+    try {
+      const d = JSON.parse(t); if (!d.settings || !Array.isArray(d.staff)) throw 0;
+      if (db.staff.length && !await ask("Replace current data?", `This replaces the ${db.staff.length} staff and entries currently in this browser with the ${d.staff.length} staff in the file.`, { ok: "Replace", danger: true })) { ev.target.value = ""; return; }
+      d.entries = d.entries || {}; d.records = d.records || []; d.seq = d.seq || 0; d.settings = { ...structuredClone(DEFAULTS), ...d.settings };
+      db = d; migrate(); save(); refreshDropdowns(); render(); fillForm(); toast(`Loaded ${d.staff.length} staff.`);
+    } catch (e) { toast("That file is not a valid payroll backup.", "err"); }
+    ev.target.value = "";
+  });
+};
+$("dNewMonth").onclick = async () => {
+  const m = await ask("Start new month", "This month's payroll list is cleared (Saved Records are kept). Type the new month:", { ok: "Start", input: "" });
+  if (!m) return;
+  db.entries = {}; db.settings.month = m; save(); refreshDropdowns(); renderSettings(); toast("New month started.");
+};
+
+function recordRows() {
+  const q = $("rSearch").value.trim().toLowerCase(), show = $("rShow").value;
+  return (db.records || []).slice().reverse().map(r => ({ r, status: recStatus(r) })).filter(({ r, status }) =>
+    (!q || [r.rid, r.name, r.month, r.staffId].some(v => String(v).toLowerCase().includes(q))) &&
+    (show === "all" || (show === "current" ? status === "Current" : status !== "Current")));
+}
+const when = iso => new Date(iso).toLocaleString("en-MY", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+function renderRecords() {
+  const rs = recordRows();
+  $("recTable").innerHTML = `<thead><tr><th>Entry ID</th><th>Saved on</th><th>Month</th><th>Emp ID</th><th>Staff Name</th><th>Days</th><th>Sick</th><th>OT Hrs</th><th>OT Rate</th><th>Gross</th><th>Deductions</th><th>Net Salary</th><th>Status</th></tr></thead><tbody>` +
+    (rs.length ? rs.map(({ r, status }) => `<tr${status === "Current" ? "" : ' style="opacity:.6"'}><td><b>${esc(r.rid)}</b></td><td>${esc(when(r.at))}</td><td>${esc(r.month)}</td>
+      <td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td class="c">${esc(r.entry.days)}</td><td class="c">${esc(r.entry.sick)}</td><td class="c">${esc(+r.entry.ot || 0)}</td><td class="n">${rm(+r.entry.otRate || 0)}</td>
+      <td class="n">${rm(r.gross)}</td><td class="n">${rm(r.totalDed)}</td><td class="n net">${rm(r.net)}</td><td class="c">${status}</td></tr>`).join("")
+      : `<tr><td colspan="13" class="c">No saved records yet.</td></tr>`) + "</tbody>";
+}
+$("rSearch").addEventListener("input", renderRecords);
+$("rShow").onchange = renderRecords;
+function recordsWb() {
+  const rs = recordRows();
+  if (!rs.length) return null;
+  const ws = XLSX.utils.json_to_sheet(rs.map(({ r, status }) => ({ "Entry ID": r.rid, "Saved on": when(r.at), Month: r.month, "Emp ID": r.staffId,
+    "Staff Name": r.name, Days: +r.entry.days, Sick: +r.entry.sick, "OT Hrs": +r.entry.ot || 0, "OT Rate": +r.entry.otRate || 0, Allowance: +r.entry.allow || 0,
+    Medical: +r.entry.med || 0, Advance: +r.entry.adv || 0, Gross: r.gross, Deductions: r.totalDed, "Net Salary": r.net, Status: status })));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Saved Records");
+  return wb;
+}
+$("rXlsx").onclick = () => {
+  if (noXlsx()) return;
+  const wb = recordsWb(); if (!wb) return toast("No records to download.", "err");
+  XLSX.writeFile(wb, "Payroll_Saved_Records.xlsx"); toast(`Downloaded ${recordRows().length} records.`);
+};
+$("rXlsxView").onclick = () => {
+  if (noXlsx()) return;
+  const wb = recordsWb(); if (!wb) return toast("No records to view.", "err");
+  viewExcel(wb, "Payroll_Saved_Records.xlsx");
+};
+
+// ---------------- file viewer (PDF / Excel) + Home
+function goHome() { closeViewer(); document.querySelector('nav button[data-tab="entry"]').click(); window.scrollTo({ top: 0 }); }
+let viewerUrl = null;
+function closeViewer() {
+  const v = $("viewer"); if (v) v.remove();
+  if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
+}
+function openViewer(title, onDownload) {
+  closeViewer();
+  document.body.insertAdjacentHTML("beforeend", `<div id="viewer" role="dialog" aria-label="${esc(title)}">
+    <div class="vbar"><b>${esc(title)}</b>
+      <button class="btn ok" data-v="dl">Download</button>
+      <button class="btn alt" data-v="close">Close</button>
+      <button class="btn alt" data-v="home">⌂ Home</button></div>
+    <div class="vtabs"></div><div class="vbody"></div></div>`);
+  const v = $("viewer");
+  v.querySelector('[data-v="dl"]').onclick = onDownload;
+  v.querySelector('[data-v="close"]').onclick = closeViewer;
+  v.querySelector('[data-v="home"]').onclick = goHome;
+  return v;
+}
+function viewPdf(doc, name) {
+  const v = openViewer(name, () => { doc.save(name); toast("PDF downloaded: " + name); });
+  viewerUrl = URL.createObjectURL(doc.output("blob"));
+  const body = v.querySelector(".vbody"); body.classList.add("pdf");
+  body.innerHTML = `<iframe title="${esc(name)}" src="${viewerUrl}"></iframe>`;
+}
+function viewExcel(wb, name) {
+  const v = openViewer(name, () => { XLSX.writeFile(wb, name); toast("Excel downloaded: " + name); });
+  const tabs = v.querySelector(".vtabs"), body = v.querySelector(".vbody");
+  const show = n => {
+    tabs.querySelectorAll(".btn").forEach(b => b.classList.toggle("on", b.dataset.s === n));
+    body.innerHTML = XLSX.utils.sheet_to_html(wb.Sheets[n], { header: "", footer: "" });
+  };
+  tabs.innerHTML = wb.SheetNames.length > 1 ? wb.SheetNames.map(n => `<button class="btn sm" data-s="${esc(n)}">${esc(n)}</button>`).join("") : "";
+  tabs.querySelectorAll(".btn").forEach(b => b.onclick = () => show(b.dataset.s));
+  show(wb.SheetNames[0]);
+}
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && $("viewer")) closeViewer(); });
+document.querySelectorAll("main > section:not(#tab-entry)").forEach(sec => {
+  sec.insertAdjacentHTML("afterbegin", `<div class="homebar noprint"><button class="btn alt sm" data-home>⌂ Home</button></div>`);
+});
+document.querySelectorAll("[data-home]").forEach(b => b.onclick = goHome);
+function render() { renderList(); renderSlip(); renderStaff(); renderSettings(); renderRecords(); renderCompany(); }
+$("appVer").textContent = APP_VERSION;
+autoAdvance(document.querySelector("#tab-entry .grid"), $("eSave"));
+autoAdvance(document.querySelector("#tab-staff .grid"), $("mSave"));
+autoAdvance($("setGrid"), $("setSave"));
+autoAdvance($("coGrid"), $("coSave"));
+migrate(); refreshDropdowns(); fillForm(); render();
+</script>
+</body>
+</html>
