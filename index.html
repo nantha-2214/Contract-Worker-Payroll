@@ -604,6 +604,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   }
   /* ---- home bar + file viewer ---- */
   .homebar { margin: 0 0 10px; }
+  /* ---- welcome page ---- */
+  .welcome { text-align: center; padding: 56px 24px; background: linear-gradient(135deg, var(--brand), #2e4f8f); color: #fff; border: 0; }
+  .welcome h2 { color: #fff; font-size: 38px; margin: 0 0 10px; }
+  .welcome .day { font-size: 22px; margin: 0 0 6px; }
+  .welcome .wish { font-size: 22px; margin: 0 0 22px; color: #ffd54f; font-weight: bold; }
+  .welcome .date { opacity: .85; font-size: 15px; margin: 0 0 18px; }
+  .welcome .hint { opacity: .85; font-size: 14px; margin: 0; }
+  .pagebar { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; }
+  .pagebar .btn { padding: 7px 14px; font-weight: bold; }
+  .pagebar .btn:disabled { opacity: .4; cursor: default; filter: none; transform: none; box-shadow: none; }
+  .pagebar .where { margin-left: 6px; color: var(--muted); font-size: 13px; }
   #viewer { position: fixed; inset: 0; z-index: 55; background: var(--bg); display: flex; flex-direction: column; animation: fadein .15s ease; }
   #viewer .vbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: var(--brand); color: var(--brand-ink); }
   #viewer .vbar b { flex: 1; min-width: 160px; font-size: 15px; }
@@ -642,7 +653,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 </header>
 <div class="layout">
 <nav aria-label="Menu">
-  <button data-tab="entry" class="on"><span class="ic">✎</span><span>Key In Payroll</span></button>
+  <button data-tab="entry"><span class="ic">✎</span><span>Key In Payroll</span></button>
   <button data-tab="list"><span class="ic">☰</span><span>Staff Payroll List</span></button>
   <button data-tab="slip"><span class="ic">▤</span><span>Payslip</span></button>
   <button data-tab="records"><span class="ic">⧉</span><span>Saved Records</span></button>
@@ -650,15 +661,26 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   <button data-tab="settings"><span class="ic">⚙&#xFE0E;</span><span>Settings</span></button>
 </nav>
 <main>
+<div class="pagebar noprint"><button class="btn alt" id="pgBack" disabled>← Back</button><button class="btn alt" id="pgHome">⌂ Home</button><span class="where" id="pgWhere"></span></div>
 
 <!-- ============ KEY IN ============ -->
-<section id="tab-entry">
+<section id="tab-home">
+  <div class="card welcome">
+    <h2 id="wName">Welcome!</h2>
+    <p class="day">Good day</p>
+    <p class="wish">Have a wonderful day!</p>
+    <p class="date" id="wDate"></p>
+    <p class="hint">Choose an option on the left to begin.</p>
+  </div>
+</section>
+
+<section id="tab-entry" class="hide">
   <div class="card">
     <h2>Key in monthly attendance &amp; deductions</h2>
     <div class="grid">
       <label>Staff Name<select id="eStaff"></select></label>
       <label>Days Worked<select id="eDays"></select></label>
-      <label>Paid Leave (days)<select id="eSick"></select></label>
+      <label>Sick Leave (days)<select id="eSick"></select></label>
       <label>Absent Leave (days, deducted)<select id="eAbs"></select></label>
       <label>OT Hours<input id="eOt" type="number" min="0" step="0.5" value="0"></label>
       <label>Allowance (RM)<input id="eAllow" list="amtList" type="number" min="0" step="0.01" value="0"></label>
@@ -682,9 +704,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="btns noprint" style="margin:0 0 12px">
       <button class="btn ok" id="bAddAll">Add all staff with usual values</button>
       <button class="btn alt" id="bPdfView">View PDF</button>
-      <button class="btn" id="bPdf">Download PDF</button>
+      <button class="btn" id="bPdf">Save PDF…</button>
       <button class="btn alt" id="bXlsxView">View Excel</button>
-      <button class="btn" id="bXlsx">Download Excel</button>
+      <button class="btn" id="bXlsx">Save Excel…</button>
       <button class="btn alt" id="bPrint">Print</button>
     </div>
     <div class="scroll"><table id="listTable"></table></div>
@@ -717,7 +739,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <label>Search (Entry ID, name or month)<input id="rSearch" placeholder="e.g. PR-00012 or Thana"></label>
       <label>Show<select id="rShow"><option value="all">All records</option><option value="current">Current only</option><option value="old">Replaced / removed only</option></select></label>
     </div>
-    <div class="btns" style="margin-bottom:12px"><button class="btn alt" id="rXlsxView">View records (Excel)</button><button class="btn" id="rXlsx">Download records (Excel)</button></div>
+    <div class="btns" style="margin-bottom:12px"><button class="btn alt" id="rXlsxView">View records (Excel)</button><button class="btn" id="rXlsx">Save records (Excel)…</button></div>
     <div class="scroll"><table id="recTable"></table></div>
     <p class="muted">"Current" = the record used in this month's payroll. Saving the same staff again creates a new Entry ID; the older one is kept here as "Replaced".</p>
   </div>
@@ -765,7 +787,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       Use <b>Backup</b> to save a file you can restore on another computer or browser. Never upload these files to GitHub.</p>
     <div class="btns">
       <label class="btn ok" style="flex-direction:row;color:#fff;font-size:14px;cursor:pointer">Restore backup / load staff file<input id="dRestore" type="file" accept=".json" hidden></label>
-      <button class="btn" id="dBackup">Backup (download file)</button>
+      <button class="btn" id="dBackup">Backup (choose where to save)…</button>
       <button class="btn alt" id="dNewMonth">Start new month (saved records are kept)</button>
     </div>
   </div>
@@ -972,11 +994,25 @@ opts($("eSick"), [...Array(32).keys()]);
 opts($("eAbs"), [...Array(32).keys()]);
 $("amtList").innerHTML = [...[...Array(41).keys()].map(i => i * 25), ...[...Array(40).keys()].map(i => 1100 + i * 100)].map(v => `<option value="${v}">`).join("");
 
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+// Page switching with a Back history; Home = Key In Payroll.
+const pageHist = [];
+const curTab = () => document.querySelector("nav button.on")?.dataset.tab || "home";
+function showTab(tab, remember = true) {
+  const b = document.querySelector(`nav button[data-tab="${tab}"]`); if (!b && tab !== "home") return;
+  const from = curTab();
+  if (remember && from !== tab) { pageHist.push(from); if (pageHist.length > 30) pageHist.shift(); }
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
-  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hide", s.id !== "tab-" + b.dataset.tab));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hide", s.id !== "tab-" + tab));
+  $("pgBack").disabled = !pageHist.length;
+  $("pgHome").disabled = tab === "home";
+  $("pgWhere").textContent = b ? (b.querySelector("span:not(.ic):not(.ripple)") || b).textContent.trim() : "Home";
   render(); window.scrollTo({ top: 0 });
-});
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$("pgBack").onclick = () => { if (pageHist.length) showTab(pageHist.pop(), false); };
+$("pgHome").onclick = () => goHome();
+$("pgHome").disabled = true; $("pgWhere").textContent = "Home";
+$("wDate").textContent = new Date().toLocaleDateString("en-MY", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 // ---------------- key in
 const F = ["days", "sick", "abs", "ot", "allow", "med", "adv"];
@@ -1078,9 +1114,34 @@ function listWb() {
   XLSX.utils.book_append_sheet(wb, ws2, "Employees");
   return wb;
 }
+// Save a file: ask the user where to save it (Chrome / Edge); other browsers save to Downloads.
+const FILE_TYPES = {
+  pdf: { description: "PDF file", accept: { "application/pdf": [".pdf"] } },
+  xlsx: { description: "Excel file", accept: { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } },
+  json: { description: "Payroll backup", accept: { "application/json": [".json"] } },
+};
+async function saveFile(blob, name, kind) {
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await window.showSaveFilePicker({ suggestedName: name, types: FILE_TYPES[kind] ? [FILE_TYPES[kind]] : undefined });
+      const w = await h.createWritable(); await w.write(blob); await w.close();
+      toast(`Saved: ${h.name}`);
+      return true;
+    } catch (e) {
+      if (e && e.name === "AbortError") { toast("Save cancelled.", "info"); return false; }
+      // picker not allowed here: fall back to a normal download
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast(`Saved to your Downloads folder: ${name}`);
+  return true;
+}
+const xlsxBlob = wb => new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 const noXlsx = () => !window.XLSX && (toast("Excel library did not load. Check your internet connection.", "err"), true);
 const noPdf = () => !window.jspdf && (toast("PDF library did not load. Check your internet connection, or use Print → Save as PDF.", "err"), true);
-$("bXlsx").onclick = () => { if (noXlsx()) return; XLSX.writeFile(listWb(), fileBase() + ".xlsx"); toast("Excel downloaded: " + fileBase() + ".xlsx"); };
+$("bXlsx").onclick = () => { if (noXlsx()) return; saveFile(xlsxBlob(listWb()), fileBase() + ".xlsx", "xlsx"); };
 $("bXlsxView").onclick = () => { if (!noXlsx()) viewExcel(listWb(), fileBase() + ".xlsx"); };
 function listPdf() {
   const { body, tot } = tableData();
@@ -1107,7 +1168,7 @@ function listPdf() {
   });
   return doc;
 }
-$("bPdf").onclick = () => { if (noPdf()) return; listPdf().save(fileBase() + ".pdf"); toast("PDF downloaded: " + fileBase() + ".pdf"); };
+$("bPdf").onclick = () => { if (noPdf()) return; saveFile(listPdf().output("blob"), fileBase() + ".pdf", "pdf"); };
 $("bPdfView").onclick = () => { if (!noPdf()) viewPdf(listPdf(), fileBase() + ".pdf"); };
 
 // ---------------- payslip (A5 landscape = half of A4)
@@ -1257,7 +1318,7 @@ function renderStaff() {
     (active.length ? active.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.group)}</td><td class="n">${rm(+s.basic)}</td>
       <td class="n">${s.dailyRate ? rm(+s.dailyRate) : "auto"}</td><td class="n">${s.otRate ? rm(+s.otRate) : "-"}</td>
       <td class="n">${rm(+s.allow || 0)}</td>
-      <td><button class="btn sm alt" data-e="${esc(s.id)}">Edit</button> <button class="btn sm alt" data-r="${esc(s.id)}">Resign</button> <button class="btn del" data-d="${esc(s.id)}">Delete</button></td></tr>`).join("")
+      <td><button class="btn sm" data-e="${esc(s.id)}" style="font-weight:bold">✎ Edit</button> <button class="btn sm alt" data-r="${esc(s.id)}">Resign</button> <button class="btn del" data-d="${esc(s.id)}">Delete</button></td></tr>`).join("")
       : `<tr><td colspan="8" class="c">No active staff. Load your staff file in Settings, or add staff above.</td></tr>`) + "</tbody>";
   $("resignedTable").innerHTML = `<thead><tr><th>Emp ID</th><th>Name</th><th>Group</th><th>Basic (RM)</th><th>Last working day</th><th>Reason</th><th>This month</th><th></th></tr></thead><tbody>` +
     (gone.length ? gone.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.group)}</td><td class="n">${rm(+s.basic)}</td>
@@ -1345,9 +1406,7 @@ $("setReset").onclick = async () => {
   save(); refreshDropdowns(); renderSettings(); toast("Default settings restored.");
 };
 $("dBackup").onclick = () => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: "application/json" }));
-  a.download = fileBase() + "_backup.json"; a.click(); toast("Backup downloaded.");
+  saveFile(new Blob([JSON.stringify(db, null, 2)], { type: "application/json" }), fileBase() + "_backup.json", "json");
 };
 $("dRestore").onchange = ev => {
   const f = ev.target.files[0]; if (!f) return;
@@ -1379,9 +1438,20 @@ function renderRecords() {
   $("recTable").innerHTML = `<thead><tr><th>Entry ID</th><th>Saved on</th><th>Month</th><th>Emp ID</th><th>Staff Name</th><th>Days</th><th>Paid Leave</th><th>Absent Lv</th><th>OT Hrs</th><th>OT Rate</th><th>Gross</th><th>Deductions</th><th>Net Salary</th><th>Status</th></tr></thead><tbody>` +
     (rs.length ? rs.map(({ r, status }) => `<tr${status === "Current" ? "" : ' style="opacity:.6"'}><td><b>${esc(r.rid)}</b></td><td>${esc(when(r.at))}</td><td>${esc(r.month)}</td>
       <td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td class="c">${esc(r.entry.days)}</td><td class="c">${esc(r.entry.sick)}</td><td class="c">${esc(+r.entry.abs || 0)}</td><td class="c">${esc(+r.entry.ot || 0)}</td><td class="n">${rm(+r.entry.otRate || 0)}</td>
-      <td class="n">${rm(r.gross)}</td><td class="n">${rm(r.totalDed)}</td><td class="n net">${rm(r.net)}</td><td class="c">${status}</td></tr>`).join("")
+      <td class="n">${rm(r.gross)}</td><td class="n">${rm(r.totalDed)}</td><td class="n net">${rm(r.net)}</td><td class="c" style="white-space:nowrap">${status} <button class="btn del noprint" data-rdel="${esc(r.rid)}">Delete</button></td></tr>`).join("")
       : `<tr><td colspan="14" class="c">No saved records yet.</td></tr>`) + "</tbody>";
 }
+$("recTable").addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-rdel]"); if (!b) return;
+  const r = (db.records || []).find(x => x.rid === b.dataset.rdel); if (!r) return;
+  const cur = db.entries[r.staffId] && db.entries[r.staffId].rid === r.rid;
+  if (!await ask(`Delete ${r.rid}?`, `${r.name} — ${r.month}, net RM ${rm(r.net)}. This record will be deleted permanently.` +
+    (cur ? " It is the current record, so this staff will also be removed from this month's payroll." : ""), { ok: "Delete", danger: true })) return;
+  db.records = db.records.filter(x => x.rid !== r.rid);
+  if (cur) delete db.entries[r.staffId];
+  save(); refreshDropdowns(); render();
+  toast(`${r.rid} deleted.`, "info");
+});
 $("rSearch").addEventListener("input", renderRecords);
 $("rShow").onchange = renderRecords;
 function recordsWb() {
@@ -1396,7 +1466,7 @@ function recordsWb() {
 $("rXlsx").onclick = () => {
   if (noXlsx()) return;
   const wb = recordsWb(); if (!wb) return toast("No records to download.", "err");
-  XLSX.writeFile(wb, "Payroll_Saved_Records.xlsx"); toast(`Downloaded ${recordRows().length} records.`);
+  saveFile(xlsxBlob(wb), "Payroll_Saved_Records.xlsx", "xlsx");
 };
 $("rXlsxView").onclick = () => {
   if (noXlsx()) return;
@@ -1405,7 +1475,7 @@ $("rXlsxView").onclick = () => {
 };
 
 // ---------------- file viewer (PDF / Excel) + Home
-function goHome() { closeViewer(); document.querySelector('nav button[data-tab="entry"]').click(); window.scrollTo({ top: 0 }); }
+function goHome() { closeViewer(); showTab("home"); }
 let viewerUrl = null;
 function closeViewer() {
   const v = $("viewer"); if (v) v.remove();
@@ -1415,8 +1485,8 @@ function openViewer(title, onDownload) {
   closeViewer();
   document.body.insertAdjacentHTML("beforeend", `<div id="viewer" role="dialog" aria-label="${esc(title)}">
     <div class="vbar"><b>${esc(title)}</b>
-      <button class="btn ok" data-v="dl">Download</button>
-      <button class="btn alt" data-v="close">Close</button>
+      <button class="btn ok" data-v="dl">Save…</button>
+      <button class="btn alt" data-v="close">← Back</button>
       <button class="btn alt" data-v="home">⌂ Home</button></div>
     <div class="vtabs"></div><div class="vbody"></div></div>`);
   const v = $("viewer");
@@ -1426,13 +1496,13 @@ function openViewer(title, onDownload) {
   return v;
 }
 function viewPdf(doc, name) {
-  const v = openViewer(name, () => { doc.save(name); toast("PDF downloaded: " + name); });
+  const v = openViewer(name, () => saveFile(doc.output("blob"), name, "pdf"));
   viewerUrl = URL.createObjectURL(doc.output("blob"));
   const body = v.querySelector(".vbody"); body.classList.add("pdf");
   body.innerHTML = `<iframe title="${esc(name)}" src="${viewerUrl}"></iframe>`;
 }
 function viewExcel(wb, name) {
-  const v = openViewer(name, () => { XLSX.writeFile(wb, name); toast("Excel downloaded: " + name); });
+  const v = openViewer(name, () => saveFile(xlsxBlob(wb), name, "xlsx"));
   const tabs = v.querySelector(".vtabs"), body = v.querySelector(".vbody");
   const show = n => {
     tabs.querySelectorAll(".btn").forEach(b => b.classList.toggle("on", b.dataset.s === n));
@@ -1490,6 +1560,7 @@ function unlock(user) {
   try { sessionStorage.setItem(AKEY + "-in", "1"); } catch (e) {}
   $("gate")?.remove(); document.body.classList.remove("locked");
   $("userName").textContent = "Admin: " + user;
+  $("wName").textContent = "Welcome, " + user + "!";
   toast(`Welcome, ${user}.`);
 }
 function gate(html, wire) {
