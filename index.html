@@ -882,7 +882,14 @@ function toast(msg, kind = "ok") {
   $("toasts").appendChild(t);
   setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, kind === "err" ? 4000 : 2600);
 }
-function ask(title, message, { ok = "Yes", danger = false, input = null, inputType = "text" } = {}) {
+// Delete / remove actions (danger) ask twice: the second "Are you sure?" starts on Cancel and ignores Enter.
+async function ask(title, message, opts = {}) {
+  if (!opts.danger || opts.input != null) return ask1(title, message, opts);
+  if (!await ask1(title, message, opts)) return false;
+  return ask1("Are you sure?", `Please confirm again — ${title.replace(/\?$/, "")}. This cannot be undone.`,
+    { ok: "Yes, " + (opts.ok || "delete").toLowerCase(), danger: true, safe: true });
+}
+function ask1(title, message, { ok = "Yes", danger = false, input = null, inputType = "text", safe = false } = {}) {
   return new Promise(resolve => {
     const box = document.createElement("div"); box.id = "askBox";
     box.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(message)}</p>
@@ -891,10 +898,10 @@ function ask(title, message, { ok = "Yes", danger = false, input = null, inputTy
     document.body.appendChild(box);
     const field = box.querySelector("#askInput");
     const done = yes => { box.remove(); document.removeEventListener("keydown", key); resolve(yes ? (field ? field.value.trim() : true) : (field ? null : false)); };
-    const key = ev => { if (ev.key === "Escape") done(false); if (ev.key === "Enter") done(true); };
+    const key = ev => { if (ev.key === "Escape") done(false); if (ev.key === "Enter" && !safe) done(true); };
     document.addEventListener("keydown", key);
     box.addEventListener("click", ev => { const a = ev.target.closest("[data-a]"); if (a) done(a.dataset.a === "yes"); else if (ev.target === box) done(false); });
-    (field || box.querySelector('[data-a="yes"]')).focus();
+    (field || box.querySelector(safe ? '[data-a="no"]' : '[data-a="yes"]')).focus();
   });
 }
 // Move the cursor to the next box automatically: dropdowns jump as soon as a value is picked,

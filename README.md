@@ -10,7 +10,7 @@ Single-page monthly payroll app for contract workers (NP / WP workers).
 - Separate Half Day Leave field (each half day deducted at half the daily rate)
 - Welcome page, Back and Home buttons on every page
 - Choose where to save backups, PDF and Excel files (Chrome / Edge)
-- Delete button in Saved Records
+- Delete button in Saved Records; every delete / remove asks twice
 - Admin login every time the app opens (with recovery code)
 - Standard input boxes with thick borders
 - Left-hand menu; PDF and Excel can be viewed in the app before downloading
