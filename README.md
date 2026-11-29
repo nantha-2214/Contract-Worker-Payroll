@@ -2,7 +2,7 @@
 
 Single-page monthly payroll app for contract workers (NP / WP workers).
 
-- Key in days worked, sick leave, OT hours, allowance, medical and advance
+- Key in days worked, paid leave, absent leave (deducted at daily rate), OT hours, allowance, medical and advance
 - OT pay = OT hours × each worker's OT rate (set in Staff Master)
 - Staff payroll list with PDF / Excel view and download
 - Payslips: view as PDF (A5, or 2 per A4), or print
