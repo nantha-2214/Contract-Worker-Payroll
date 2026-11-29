@@ -7,6 +7,7 @@ Single-page monthly payroll app for contract workers (NP / WP workers).
 - Staff payroll list with PDF / Excel view and download
 - Payslips: view as PDF (A5, or 2 per A4), or print
 - Saved records with Entry IDs
+- Half-day leave: days in ½-day steps (half-day absent deducted at half the daily rate)
 - Welcome page, Back and Home buttons on every page
 - Choose where to save backups, PDF and Excel files (Chrome / Edge)
 - Delete button in Saved Records

@@ -693,7 +693,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button class="btn ok" id="eSave">Save to payroll</button>
       <button class="btn alt" id="eClear">Clear form</button>
     </div>
-    <p class="muted">Picking a staff loads their saved entry (or their usual defaults) so you only change what is different this month.</p>
+    <p class="muted"><b>Half-day leave:</b> choose ½ in Days Worked, Sick Leave or Absent Leave (e.g. 25½ days worked + ½ absent). A half day of Absent Leave is deducted at half the daily rate; a half day of Sick Leave is paid.<br>Picking a staff loads their saved entry (or their usual defaults) so you only change what is different this month.</p>
   </div>
 </section>
 
@@ -989,9 +989,10 @@ function refreshDropdowns() {
   $("hdrMonth").textContent = "Monthly Payroll — " + s.month;
   document.title = "HR Payroll — " + s.month;
 }
-opts($("eDays"), [...Array(32).keys()]);
-opts($("eSick"), [...Array(32).keys()]);
-opts($("eAbs"), [...Array(32).keys()]);
+// Days in half-day steps (0, 0.5, 1 … 31) so a half-day leave can be keyed in.
+const HALF_DAYS = [...Array(63).keys()].map(i => i / 2);
+const halfOpts = sel => sel.innerHTML = HALF_DAYS.map(v => `<option value="${v}">${v % 1 ? Math.floor(v) + "½" : v}</option>`).join("");
+["eDays", "eSick", "eAbs"].forEach(id => halfOpts($(id)));
 $("amtList").innerHTML = [...[...Array(41).keys()].map(i => i * 25), ...[...Array(40).keys()].map(i => 1100 + i * 100)].map(v => `<option value="${v}">`).join("");
 
 // Page switching with a Back history; Home = Key In Payroll.
