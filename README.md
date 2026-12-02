@@ -14,6 +14,13 @@ Single-page monthly payroll app for contract workers (NP / WP workers).
 - Admin login every time the app opens (with recovery code)
 - Standard input boxes with thick borders
 - Left-hand menu; PDF and Excel can be viewed in the app before downloading
+- Key In Payroll: **Manual Key** or **Attach Attend File** (photo / scan / PDF of the hand-written attendance & OT sheet shown beside a key-in grid with live salary calculation)
+- Daily-paid workers (Basic 0 + Daily Rate) paid for days worked + paid leave
+- Saved Records: **Delete data** (deletes records and staff names; must type DELETE)
+- Settings: **Dashboard colour** — 7 colours to choose from
+- New professional look (v2.5–v2.9)
+
+**Download for offline use:** https://github.com/nantha-2214/Contract-Worker-Payroll/releases/latest/download/Contract_Worker_Payroll.html
 
 Works fully offline (stand-alone): the PDF and Excel tools are built into the file. Open `index.html` in a browser. All data is stored only in that browser — use **Settings → Backup** to keep a copy.
 Do not upload backup files to this repository.

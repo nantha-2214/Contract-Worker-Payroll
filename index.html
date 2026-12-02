@@ -642,6 +642,230 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   #userBar { position: absolute; right: 16px; bottom: 12px; display: flex; gap: 8px; align-items: center; font-size: 12px; }
   #userBar .btn { padding: 4px 10px; font-size: 12px; color: var(--brand-ink); border-color: var(--brand-ink); }
   @media print { #gate, #userBar { display: none !important; } }
+  .btn.km { background: #ffcc80; color: #4e2a00; border: 2px solid #ffcc80; }
+  .btn.km:hover { background: #ffb74d; border-color: #ffb74d; }
+  .btn.km.on { background: #ffb74d; border-color: #e65100; box-shadow: 0 0 0 2px rgba(230,81,0,.25); }
+  .attWrap { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.5fr); gap: 16px; align-items: start; }
+  .attSheet { position: sticky; top: 8px; }
+  .attPages { max-height: 78vh; overflow: auto; border: 1px solid rgba(128,128,128,.4); border-radius: 8px; background: #fff; }
+  .attPages img { display: block; margin: 0 auto 6px; }
+  .attPages iframe { width: 100%; height: 76vh; border: 0; }
+  #attTable tr.off td { opacity: .55; }
+  #attTable input { padding: 4px 6px; }
+  @media (max-width: 1100px) { .attWrap { grid-template-columns: 1fr; } .attSheet { position: static; } .attPages { max-height: 55vh; } }
+  /* ================= v2.5 professional theme (look only — layout, contents and functions unchanged) ================= */
+  :root {
+    --bg: #f1f4f9; --card: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0;
+    --brand: #1e3a8a; --brand2: #2563eb; --brand-ink: #ffffff; --accent: #059669; --danger: #dc2626;
+    --row: #f8fafc; --total: #ecfdf5; --side: #0f1b33; --side2: #16264a; --gold: #fbbf24;
+    --shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 16px rgba(15,23,42,.06);
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1220; --card: #121a2b; --ink: #e5eaf3; --muted: #94a3b8; --line: #243049;
+      --brand: #3b82f6; --brand2: #60a5fa; --accent: #10b981; --danger: #f87171;
+      --row: #0f1727; --total: #0f2a22; --side: #070d19; --side2: #111c33;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+    }
+  }
+  body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; letter-spacing: .1px; }
+  /* header */
+  header { background: linear-gradient(120deg, #0f1b33 0%, #1e3a8a 55%, #2563eb 100%); padding: 16px 24px; min-height: 76px;
+    box-shadow: 0 2px 12px rgba(15,23,42,.25); }
+  header h1 { font-size: 21px; font-weight: 700; letter-spacing: .2px; display: flex; align-items: center; }
+  header p { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.14);
+    border: 1px solid rgba(255,255,255,.22); font-size: 12px; opacity: 1; }
+  #appVer { top: 14px; right: 24px; font-size: 11px; opacity: .65; }
+  #userBar { right: 24px; bottom: 14px; color: rgba(255,255,255,.85); }
+  #userBar .btn { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35); border-radius: 8px; color: #fff; }
+  #hdrLogo { height: 38px; border-radius: 8px; padding: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  /* left menu */
+  nav { flex-basis: 236px; background: linear-gradient(180deg, var(--side) 0%, var(--side2) 100%); border-right: 0; gap: 4px; padding: 18px 12px; }
+  nav::before { content: "MENU"; color: #7c8db5; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; padding: 2px 12px 10px; }
+  nav button { background: transparent; color: #c7d2ea; border: 0; border-radius: 10px; padding: 9px 12px; font-size: 14px; font-weight: 500; }
+  nav button:hover { background: rgba(255,255,255,.07); color: #fff; filter: none; }
+  nav button .ic { width: 32px; height: 32px; border-radius: 9px; background: rgba(255,255,255,.08); color: #dbe4ff; font-size: 15px; }
+  nav button.on { background: linear-gradient(90deg, rgba(59,130,246,.95), rgba(37,99,235,.75)); color: #fff; font-weight: 600;
+    box-shadow: 0 6px 16px rgba(37,99,235,.35); }
+  nav button.on .ic { background: #fff; color: #1e3a8a; }
+  main { padding: 22px 26px; }
+  @media (max-width: 720px) { nav::before { display: none; } nav button { color: #c7d2ea; } main { padding: 12px; } }
+  /* page bar */
+  .pagebar { margin-bottom: 16px; }
+  .pagebar .btn { border-radius: 9px; font-weight: 600; background: var(--card); box-shadow: var(--shadow); border: 1px solid var(--line); color: var(--ink); }
+  .pagebar .where { font-weight: 600; color: var(--ink); font-size: 15px; margin-left: 10px; padding-left: 12px; border-left: 2px solid var(--line); }
+  /* cards */
+  .card { border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow); margin-bottom: 18px; }
+  .card h2 { font-size: 17px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .card h2::before { content: ""; width: 4px; height: 20px; border-radius: 4px; background: linear-gradient(180deg, var(--brand2), var(--brand)); flex: 0 0 auto; }
+  /* form fields */
+  label { font-size: 12px; font-weight: 600; color: var(--muted); gap: 6px; }
+  input, select, textarea { border: 1.5px solid #cbd5e1; border-radius: 9px; background: #fff; color: #0f172a; height: 42px; }
+  textarea { height: auto; }
+  input:hover, select:hover { border-color: #94a3b8; }
+  input:focus, select:focus, textarea:focus { border-color: var(--brand2); box-shadow: 0 0 0 4px rgba(37,99,235,.18); }
+  .grid { gap: 14px 16px; }
+  /* buttons */
+  .btn { border-radius: 9px; padding: 9px 16px; font-weight: 600; background: linear-gradient(180deg, var(--brand2), var(--brand)); box-shadow: 0 1px 2px rgba(15,23,42,.15); }
+  .btn.ok { background: linear-gradient(180deg, #10b981, #059669); }
+  .btn.danger { background: linear-gradient(180deg, #ef4444, #dc2626); }
+  .btn.alt { background: var(--card); color: var(--brand2); border: 1.5px solid var(--line); box-shadow: none; }
+  .btn.alt:hover { border-color: var(--brand2); }
+  .btn.del { border-radius: 8px; font-weight: 600; border: 1.5px solid rgba(220,38,38,.35); background: transparent; }
+  .btn.del:hover { background: rgba(220,38,38,.08); }
+  .btn.sm { padding: 5px 10px; border-radius: 8px; }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(15,23,42,.15); filter: brightness(1.05); }
+  .btn.km { background: #ffd8a8; color: #7c2d12; border: 1.5px solid #fdba74; box-shadow: none; }
+  .btn.km:hover { background: #ffc078; border-color: #fb923c; }
+  .btn.km.on { background: #ffb366; border-color: #ea580c; color: #431407; box-shadow: 0 0 0 3px rgba(234,88,12,.2); }
+  /* tables */
+  .scroll { border: 1px solid var(--line); border-radius: 12px; overflow: auto; }
+  table { font-size: 12.5px; }
+  th, td { border: 0; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { background: #0f1b33; color: #e2e8f0; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px;
+    position: sticky; top: 0; z-index: 1; }
+  tbody tr:nth-child(even) { background: var(--row); }
+  tbody tr:hover { background: rgba(37,99,235,.07); }
+  tfoot td { background: var(--total); border-top: 2px solid var(--accent); color: var(--ink); }
+  td.net, .net { color: var(--accent); font-weight: 700; }
+  /* preview tiles (Key In) */
+  .preview { gap: 10px; margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .preview div { background: var(--row); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .preview span { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  .preview b { font-size: 18px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .preview div:last-child:not(:only-child) { background: linear-gradient(135deg, #059669, #10b981); border: 0; color: #fff; box-shadow: 0 6px 16px rgba(5,150,105,.3); }
+  .preview div:last-child:not(:only-child) span { color: rgba(255,255,255,.85); }
+  .note { border-left-color: var(--brand2); border-radius: 0 10px 10px 0; }
+  .muted { font-size: 12.5px; }
+  /* welcome page */
+  .welcome { position: relative; overflow: hidden; padding: 70px 28px; border-radius: 20px;
+    background: radial-gradient(circle at 85% 15%, rgba(96,165,250,.45), transparent 45%), radial-gradient(circle at 10% 90%, rgba(251,191,36,.25), transparent 40%),
+                linear-gradient(135deg, #0f1b33, #1e3a8a 60%, #2563eb); box-shadow: 0 18px 40px rgba(30,58,138,.35); }
+  .welcome h2 { color: #fff; font-size: 40px; font-weight: 800; letter-spacing: -.5px; justify-content: center; }
+  .welcome h2::before { display: none; }
+  .welcome .wish { color: var(--gold); }
+  .welcome .date { display: inline-block; padding: 6px 16px; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); opacity: 1; }
+  /* toasts, dialogs, viewer, login */
+  .toast { border-radius: 12px; } .toast.info { background: #1e3a8a; } .toast:not(.err):not(.info) { background: #059669; }
+  #askBox { background: rgba(15,23,42,.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  #askBox .dlg { border-radius: 16px; padding: 24px; border: 1px solid var(--line); }
+  #askBox h3 { color: var(--ink); font-size: 18px; }
+  #viewer .vbar { background: linear-gradient(120deg, #0f1b33, #1e3a8a); }
+  #gate { background: radial-gradient(circle at 80% 10%, rgba(96,165,250,.35), transparent 45%), linear-gradient(135deg, #0f1b33, #1e3a8a 60%, #2563eb); }
+  #gate .box { border-radius: 18px; padding: 28px; border: 0; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  #gate h2 { color: var(--ink); font-size: 22px; }
+  .attPages { border-radius: 12px; }
+  @media print { th { position: static; } .scroll { border: 0; } }
+  /* ================= v2.6 light green + blue colours ================= */
+  :root {
+    --brand: #1d6fd6; --brand2: #22b07d; --gA: #34d399; --gB: #3b82f6;
+    --hdr: linear-gradient(120deg, #c9f5dc 0%, #d6ecff 60%, #bfdcff 100%); --hdr-ink: #0b3b2e;
+    --side: #f3fbf6; --side2: #eaf4ff; --side-ink: #1f3b4d; --side-line: #d5ebe0;
+    --th: #dff7ea; --th-ink: #065f46; --accent: #16a34a; --total: #ecfdf3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --brand: #60a5fa; --brand2: #34d399;
+      --hdr: linear-gradient(120deg, #0f3d2e 0%, #123a5c 60%, #1b3f7a 100%); --hdr-ink: #eafff4;
+      --side: #0c1a17; --side2: #0d1830; --side-ink: #cfe3dc; --side-line: #1d3330;
+      --th: #133528; --th-ink: #b7f5d6; --accent: #34d399; --total: #0f2a20;
+    }
+  }
+  header { background: var(--hdr); color: var(--hdr-ink); box-shadow: 0 2px 12px rgba(15,60,40,.12); border-bottom: 1px solid rgba(34,176,125,.25); }
+  header p { background: rgba(255,255,255,.55); border-color: rgba(34,176,125,.35); color: var(--hdr-ink); }
+  #appVer, #userBar { color: var(--hdr-ink); }
+  #userBar .btn { background: rgba(255,255,255,.6); color: #0b3b2e; border-color: rgba(34,176,125,.45); }
+  nav { background: linear-gradient(180deg, var(--side) 0%, var(--side2) 100%); border-right: 1px solid var(--side-line); }
+  nav::before { color: #4f8a73; }
+  nav button { color: var(--side-ink); }
+  nav button:hover { background: rgba(34,176,125,.12); color: var(--side-ink); }
+  nav button .ic { background: linear-gradient(135deg, rgba(52,211,153,.25), rgba(59,130,246,.25)); color: #0f5e4a; }
+  nav button.on { background: linear-gradient(90deg, var(--gA), var(--gB)); color: #fff; box-shadow: 0 6px 16px rgba(34,150,180,.3); }
+  nav button.on .ic { background: #fff; color: #128a62; }
+  @media (max-width: 720px) { nav button { color: var(--side-ink); } }
+  .card h2::before { background: linear-gradient(180deg, var(--gA), var(--gB)); }
+  .btn { background: linear-gradient(135deg, #2fbf86, #2f7fe6); }
+  .btn.ok { background: linear-gradient(135deg, #34d399, #16a34a); }
+  .btn.alt { color: #1d6fd6; }
+  .btn.alt:hover { border-color: #2fbf86; }
+  .pagebar .btn { color: var(--ink); }
+  input:focus, select:focus, textarea:focus { border-color: #2fbf86; box-shadow: 0 0 0 4px rgba(52,211,153,.22); }
+  th { background: var(--th); color: var(--th-ink); border-bottom: 2px solid #7cc7f5; }
+  tbody tr:hover { background: rgba(52,211,153,.09); }
+  .preview div:last-child:not(:only-child) { background: linear-gradient(135deg, #34d399, #3b82f6); box-shadow: 0 6px 16px rgba(34,150,180,.3); }
+  .welcome { background: radial-gradient(circle at 85% 15%, rgba(255,255,255,.35), transparent 45%), linear-gradient(135deg, #34d399, #38bdf8 55%, #3b82f6);
+    box-shadow: 0 18px 40px rgba(34,150,180,.3); }
+  .welcome .wish { color: #fff7c2; text-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .welcome h2, .welcome .day, .welcome .hint { text-shadow: 0 1px 3px rgba(0,0,0,.18); }
+  .toast.info { background: #1d6fd6; } .toast:not(.err):not(.info) { background: #16a34a; }
+  #viewer .vbar { background: linear-gradient(120deg, #22b07d, #1d6fd6); }
+  #gate { background: radial-gradient(circle at 80% 10%, rgba(255,255,255,.35), transparent 45%), linear-gradient(135deg, #34d399, #38bdf8 55%, #3b82f6); }
+  .note { border-left-color: #2fbf86; }
+  @media print { th { background: #1f3864 !important; color: #fff !important; } }
+  /* v2.7: company name centred and bigger */
+  header { text-align: center; padding: 18px 170px 16px; }
+  header h1 { justify-content: center; font-size: 32px; font-weight: 800; letter-spacing: .4px; line-height: 1.15; }
+  header p { font-size: 13px; margin-top: 8px; }
+  @media (max-width: 720px) { header { padding: 14px 12px 52px; } header h1 { font-size: 24px; } }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) header p, :root:not([data-theme="light"]) #userBar .btn { background: rgba(255,255,255,.12); color: #eafff4; border-color: rgba(52,211,153,.4); }
+  }
+  /* v2.8: admin colour choices (Settings → Dashboard colour) */
+  :root { --hdr2: #c9f5dc; --hdr3: #bfdcff; --sideTint: #f3fbf6; --sideTint2: #eaf4ff; }
+  html[data-skin="ocean"]    { --gA: #38bdf8; --gB: #1d4ed8; --hdr2: #d6f0ff; --hdr3: #c7d7ff; --sideTint: #f0f7ff; --sideTint2: #e8efff; --thL: #dbeafe; --thInkL: #1e3a8a; }
+  html[data-skin="teal"]     { --gA: #2dd4bf; --gB: #0f766e; --hdr2: #ccfbf1; --hdr3: #c3f0ea; --sideTint: #f0fdfa; --sideTint2: #e6f8f5; --thL: #ccfbf1; --thInkL: #115e59; }
+  html[data-skin="purple"]   { --gA: #a78bfa; --gB: #6d28d9; --hdr2: #ede9fe; --hdr3: #ddd3ff; --sideTint: #f7f4ff; --sideTint2: #efe9ff; --thL: #ede9fe; --thInkL: #4c1d95; }
+  html[data-skin="orange"]   { --gA: #fb923c; --gB: #c2410c; --hdr2: #ffedd5; --hdr3: #ffdcc2; --sideTint: #fff8f1; --sideTint2: #fff0e4; --thL: #ffedd5; --thInkL: #9a3412; }
+  html[data-skin="rose"]     { --gA: #fb7185; --gB: #be123c; --hdr2: #ffe4e6; --hdr3: #fcd7e6; --sideTint: #fff5f6; --sideTint2: #ffecf1; --thL: #ffe4e6; --thInkL: #9f1239; }
+  html[data-skin="graphite"] { --gA: #64748b; --gB: #1e293b; --hdr2: #e2e8f0; --hdr3: #cbd5e1; --sideTint: #f8fafc; --sideTint2: #eef2f6; --thL: #e2e8f0; --thInkL: #1e293b; }
+  html[data-skin]:not([data-skin="greenblue"]) { --brand: var(--gB); --brand2: var(--gA);
+    --hdr: linear-gradient(120deg, var(--hdr2) 0%, var(--hdr3) 100%); --side: var(--sideTint); --side2: var(--sideTint2); --th: var(--thL); --th-ink: var(--thInkL); --hdr-ink: color-mix(in srgb, var(--gB) 75%, #000); }
+  @media (prefers-color-scheme: dark) {
+    html[data-skin]:not([data-skin="greenblue"]):not([data-theme="light"]) { --hdr: linear-gradient(120deg, #0b1220 0%, color-mix(in srgb, var(--gB) 55%, #0b1220) 100%);
+      --side: #0b1220; --side2: color-mix(in srgb, var(--gB) 18%, #0b1220); --th: color-mix(in srgb, var(--gB) 30%, #0b1220); --th-ink: #f1f5f9; --hdr-ink: #f8fafc; }
+  }
+  html[data-skin]:not([data-skin="greenblue"]) .btn:not(.alt):not(.del):not(.km):not(.danger):not(.ok) { background: linear-gradient(135deg, var(--gA), var(--gB)); }
+  html[data-skin]:not([data-skin="greenblue"]) .btn.alt { color: var(--gB); }
+  html[data-skin]:not([data-skin="greenblue"]) nav button .ic { background: color-mix(in srgb, var(--gA) 22%, transparent); color: var(--gB); }
+  html[data-skin]:not([data-skin="greenblue"]) nav button.on .ic { color: var(--gB); }
+  html[data-skin]:not([data-skin="greenblue"]) nav button:hover { background: color-mix(in srgb, var(--gA) 14%, transparent); }
+  html[data-skin]:not([data-skin="greenblue"]) th { border-bottom-color: var(--gA); }
+  html[data-skin]:not([data-skin="greenblue"]) tbody tr:hover { background: color-mix(in srgb, var(--gA) 10%, transparent); }
+  html[data-skin]:not([data-skin="greenblue"]) .preview div:last-child:not(:only-child),
+  html[data-skin]:not([data-skin="greenblue"]) .welcome,
+  html[data-skin]:not([data-skin="greenblue"]) #gate,
+  html[data-skin]:not([data-skin="greenblue"]) #viewer .vbar { background: linear-gradient(135deg, var(--gA), var(--gB)); }
+  html[data-skin]:not([data-skin="greenblue"]) header p { border-color: color-mix(in srgb, var(--gA) 45%, transparent); }
+  html[data-skin]:not([data-skin="greenblue"]) input:focus, html[data-skin]:not([data-skin="greenblue"]) select:focus { border-color: var(--gA); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gA) 25%, transparent); }
+  html[data-skin]:not([data-skin="greenblue"]) .card h2::before { background: linear-gradient(180deg, var(--gA), var(--gB)); }
+  .skinPick { display: flex; flex-wrap: wrap; gap: 10px; }
+  .skinPick button { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 12px; border: 2px solid var(--line);
+    background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; transition: transform .12s, border-color .15s, box-shadow .15s; }
+  .skinPick button:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+  .skinPick button.on { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(100,116,139,.25); }
+  .skinPick i { width: 34px; height: 34px; border-radius: 9px; display: block; }
+  .skinPick [data-skin="greenblue"] i { background: linear-gradient(135deg, #34d399, #3b82f6); }
+  .skinPick [data-skin="ocean"] i { background: linear-gradient(135deg, #38bdf8, #1d4ed8); }
+  .skinPick [data-skin="teal"] i { background: linear-gradient(135deg, #2dd4bf, #0f766e); }
+  .skinPick [data-skin="purple"] i { background: linear-gradient(135deg, #a78bfa, #6d28d9); }
+  .skinPick [data-skin="orange"] i { background: linear-gradient(135deg, #fb923c, #c2410c); }
+  .skinPick [data-skin="rose"] i { background: linear-gradient(135deg, #fb7185, #be123c); }
+  .skinPick [data-skin="graphite"] i { background: linear-gradient(135deg, #64748b, #1e293b); }
+  /* v2.9: clearer, bigger menu */
+  nav { flex-basis: 252px; gap: 6px; }
+  nav::before { font-size: 12px; }
+  nav button { font-size: 16px; font-weight: 600; padding: 10px 12px; gap: 14px; color: #12263a; }
+  nav button .ic { width: 40px; height: 40px; border-radius: 11px; font-size: 20px; font-weight: 700;
+    background: #ffffff; color: var(--gB, #1d6fd6); border: 1.5px solid color-mix(in srgb, var(--gA, #34d399) 55%, transparent); box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+  nav button.on { font-weight: 700; }
+  nav button.on .ic { border-color: transparent; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) nav button { color: #e5edf7; }
+    :root:not([data-theme="light"]) nav button .ic { background: rgba(255,255,255,.1); color: #ffffff; border-color: rgba(255,255,255,.2); }
+  }
+  @media (max-width: 720px) { nav { flex-basis: 84px; } nav button { font-size: 11.5px; } nav button .ic { width: 36px; height: 36px; font-size: 18px; } }
 </style>
 </head>
 <body class="locked">
@@ -677,6 +901,19 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <section id="tab-entry" class="hide">
   <div class="card">
     <h2>Key in monthly attendance &amp; deductions</h2>
+    <div class="btns" style="margin:0 0 14px">
+      <button type="button" class="btn km" id="kmManual">✎ Manual Key</button>
+      <button type="button" class="btn km" id="kmAttend">📎 Attach Attend File</button>
+    </div>
+    <div id="eAttend" hidden>
+      <p class="muted">Attach the printed / hand-written attendance &amp; OT sheet (photo or scan: JPG, PNG, HEIC or PDF — you can pick several pages).
+        The sheet is shown next to the staff list so you can key in each person's days and OT while reading it. Salary is calculated as you type.</p>
+      <div class="btns">
+        <label class="btn km" style="cursor:pointer">📎 Choose attendance sheet<input id="attFile" type="file" accept="image/*,.pdf,application/pdf" multiple hidden></label>
+      </div>
+      <div id="attOut"></div>
+    </div>
+    <div id="eManual">
     <div class="grid">
       <label>Staff Name<select id="eStaff"></select></label>
       <label>Days Worked<select id="eDays"></select></label>
@@ -695,6 +932,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button class="btn alt" id="eClear">Clear form</button>
     </div>
     <p class="muted">Picking a staff loads their saved entry (or their usual defaults) so you only change what is different this month.</p>
+    </div>
   </div>
 </section>
 
@@ -740,7 +978,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <label>Search (Entry ID, name or month)<input id="rSearch" placeholder="e.g. PR-00012 or Thana"></label>
       <label>Show<select id="rShow"><option value="all">All records</option><option value="current">Current only</option><option value="old">Replaced / removed only</option></select></label>
     </div>
-    <div class="btns" style="margin-bottom:12px"><button class="btn alt" id="rXlsxView">View records (Excel)</button><button class="btn" id="rXlsx">Save records (Excel)…</button></div>
+    <div class="btns" style="margin-bottom:12px"><button class="btn alt" id="rXlsxView">View records (Excel)</button><button class="btn" id="rXlsx">Save records (Excel)…</button><button class="btn danger" id="rDelAll">🗑 Delete data</button></div>
     <div class="scroll"><table id="recTable"></table></div>
     <p class="muted">"Current" = the record used in this month's payroll. Saving the same staff again creates a new Entry ID; the older one is kept here as "Replaced".</p>
   </div>
@@ -756,7 +994,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <label>Group<select id="mGroup"><option>NP Worker</option><option>WP Worker</option></select></label>
       <label>Designation<input id="mDesig"></label>
       <label>Basic Salary (RM)<input id="mBasic" type="number" min="0" step="0.01"></label>
-      <label>Daily Rate (RM) — blank = Basic ÷ 26<input id="mDaily" type="number" min="0" step="0.01"></label>
+      <label>Daily Rate (RM) — blank = Basic ÷ 26; Basic 0 = paid by day<input id="mDaily" type="number" min="0" step="0.01"></label>
       <label>OT Rate / hour (RM)<input id="mOtRate" type="number" min="0" step="0.01"></label>
       <label>Usual Allowance (RM)<input id="mAllow" type="number" min="0" step="0.01"></label>
       <label>Bank<input id="mBank"></label>
@@ -820,6 +1058,19 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="btns"><button class="btn ok" id="coSave">Save company details</button></div>
   </div>
   <div class="card">
+    <h2>Dashboard colour</h2>
+    <p class="muted">Pick a colour for the header, menu, buttons and tables. Payslips and printouts are not changed. The colour is saved with your data and backup.</p>
+    <div class="skinPick" id="skinPick">
+      <button type="button" data-skin="greenblue"><i></i>Green &amp; Blue</button>
+      <button type="button" data-skin="ocean"><i></i>Ocean Blue</button>
+      <button type="button" data-skin="teal"><i></i>Teal</button>
+      <button type="button" data-skin="purple"><i></i>Royal Purple</button>
+      <button type="button" data-skin="orange"><i></i>Sunset Orange</button>
+      <button type="button" data-skin="rose"><i></i>Rose Pink</button>
+      <button type="button" data-skin="graphite"><i></i>Graphite Grey</button>
+    </div>
+  </div>
+  <div class="card">
     <h2>Payroll settings</h2>
     <div class="grid" id="setGrid"></div>
     <div class="btns">
@@ -842,7 +1093,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <script>window.PRELOAD = {"settings": {"company": "Contract worker", "month": "Nov 2026", "workDays": 26, "hoursDay": 8, "otX": 1.5, "ceiling": 6000, "epfThreshold": 5000, "epf": [["Below 60 (11%)", 11.0, 13.0, 12.0], ["60 & above", 0.0, 4.0, 4.0], ["Foreign worker (2%)", 2.0, 2.0, 2.0], ["Not contributing", 0.0, 0.0, 0.0]], "socso": [["Cat 1 (below 60)", 0.5, 1.75], ["Cat 2 (60 & above)", 0.0, 1.25], ["Foreign worker (1.25%)", 1.25, 0.0], ["Not contributing", 0.0, 0.0]], "eis": [["Yes", 0.2, 0.2], ["No", 0.0, 0.0]], "l24": [["Yes", 0.75], ["No", 0.0]]}, "staff": [], "entries": {}};</script>
 <script>
 const KEY = "hr-payroll-v2";
-const APP_VERSION = "Version 1.8 — 9 Oct 2026";
+const APP_VERSION = "Version 2.9 — 2 Dec 2026";
 const DEFAULTS = {
   company: "Your Company", month: "October 2026",
   workDays: 26, hoursDay: 8, otX: 1.5, ceiling: 6000, epfThreshold: 5000,
@@ -898,7 +1149,11 @@ function ask1(title, message, { ok = "Yes", danger = false, input = null, inputT
     document.body.appendChild(box);
     const field = box.querySelector("#askInput");
     const done = yes => { box.remove(); document.removeEventListener("keydown", key); resolve(yes ? (field ? field.value.trim() : true) : (field ? null : false)); };
-    const key = ev => { if (ev.key === "Escape") done(false); if (ev.key === "Enter" && !safe) done(true); };
+    const key = ev => {
+      if (ev.key === "Escape") { ev.preventDefault(); done(false); }
+      // Enter on a focused button presses that button (Cancel stays Cancel); Enter anywhere else = Yes
+      if (ev.key === "Enter") { if (document.activeElement && document.activeElement.closest("#askBox [data-a]")) return; ev.preventDefault(); if (!safe) done(true); }
+    };
     document.addEventListener("keydown", key);
     box.addEventListener("click", ev => { const a = ev.target.closest("[data-a]"); if (a) done(a.dataset.a === "yes"); else if (ev.target === box) done(false); });
     (field || box.querySelector(safe ? '[data-a="no"]' : '[data-a="yes"]')).focus();
@@ -935,18 +1190,21 @@ document.addEventListener("click", ev => {
 }, true);
 
 function calc(st, e) {
-  const s = db.settings, basic = +st.basic || 0;
-  const absLv = +e.abs || 0;   // Absent Leave keyed in (unpaid); Paid Leave (e.sick) is not deducted
+  const s = db.settings;
+  const absLv = +e.abs || 0;
+  // Daily-paid worker (Basic 0 + Daily Rate): paid for days worked + paid leave, no absent deduction
+  const byDay = !(+st.basic) && +st.dailyRate > 0;
+  const basic = byDay ? r2(((+e.days || 0) + (+e.sick || 0)) * +st.dailyRate) : (+st.basic || 0);   // Absent Leave keyed in (unpaid); Paid Leave (e.sick) is not deducted
   const absent = absLv + Math.max(0, s.workDays - (+e.days || 0) - (+e.sick || 0) - absLv);
   const daily = +st.dailyRate || r2(basic / s.workDays);
-  const absentDed = r2(absent * daily);
+  const absentDed = byDay ? 0 : r2(absent * daily);
   const halfDays = +e.half || 0, halfDed = r2(halfDays * daily / 2);   // Half Day Leave: each one = ½ day unpaid
   const earned = r2(Math.max(0, basic - absentDed - halfDed));
   const otPay = r2((+e.ot || 0) * (+st.otRate || 0));
   const allow = +e.allow || 0, med = +e.med || 0, adv = +e.adv || 0;
   const gross = r2(earned + otPay + allow);
   const totalDed = r2(med + adv);
-  return { basic, absent, absentDed, halfDays, halfDed, earned, otPay, allow, gross, med, adv, totalDed, net: r2(gross - totalDed) };
+  return { byDay, basic, absent, absentDed, halfDays, halfDed, earned, otPay, allow, gross, med, adv, totalDed, net: r2(gross - totalDed) };
 }
 function defaultEntry(st) {
   const s = db.settings;
@@ -1040,7 +1298,7 @@ function preview() {
   if (!st) { $("ePreview").innerHTML = db.staff.length ? `<div><span>Choose a staff name to begin.</span></div>`
     : `<div style="grid-column:1/-1"><span>No staff yet. Go to <b>Settings → Restore backup / load staff file</b> to load your staff list, or add staff in <b>Staff Master</b>.</span></div>`; return; }
   const c = calc(st, formEntry());
-  const items = [["Basic Salary", c.basic], ["Absent Days", c.absent], ["Absent Deduction", c.absentDed], ["Half Day Deduction", c.halfDed], ["Earned Basic", c.earned], ["OT Pay", c.otPay], ["Gross Pay", c.gross],
+  const items = [[c.byDay ? "Daily Pay" : "Basic Salary", c.basic], ["Absent Days", c.absent], ["Absent Deduction", c.absentDed], ["Half Day Deduction", c.halfDed], ["Earned Basic", c.earned], ["OT Pay", c.otPay], ["Gross Pay", c.gross],
     ["Total Deductions", c.totalDed], ["NET SALARY", c.net]];
   $("ePreview").innerHTML = items.map(([k, v]) => `<div><span>${k}</span><b>${k === "Absent Days" ? v : rm(v)}</b></div>`).join("");
 }
@@ -1062,6 +1320,105 @@ $("eSave").onclick = () => {
   setTimeout(() => { $("eStaff").value = ""; fillForm(); $("eStaff").focus(); }, 400);
 };
 $("eClear").onclick = () => { $("eStaff").value = ""; fillForm(); toast("Form cleared.", "info"); };
+
+// ---------------- Key In: Manual Key / Attach Attend File
+function setKeyMode(m) {
+  $("eManual").hidden = m !== "manual"; $("eAttend").hidden = m !== "attend";
+  $("kmManual").classList.toggle("on", m === "manual"); $("kmAttend").classList.toggle("on", m === "attend");
+}
+$("kmManual").onclick = () => setKeyMode("manual");
+$("kmAttend").onclick = () => setKeyMode("attend");
+setKeyMode("manual");
+
+// Attach Attend File: printed / hand-written attendance sheet (photo, scan or PDF). It cannot be read automatically,
+// so it is shown beside a key-in grid of all staff. Only rows with Days Worked filled in are saved.
+let att = null;   // { files: [{name, url, pdf}], zoom }
+const AF = ["days", "sick", "abs", "half", "ot", "allow", "med", "adv"];
+$("attFile").onchange = ev => {
+  const fs = [...ev.target.files]; ev.target.value = ""; if (!fs.length) return;
+  const bad = fs.find(f => !(f.type.startsWith("image/") || f.type === "application/pdf" || /\.(pdf|jpe?g|png|heic|heif|webp)$/i.test(f.name)));
+  if (bad) return toast(`${bad.name} is not a photo or PDF of the attendance sheet.`, "err");
+  if (att) att.files.forEach(f => URL.revokeObjectURL(f.url));
+  att = { files: fs.map(f => ({ name: f.name, url: URL.createObjectURL(f), pdf: f.type === "application/pdf" || /\.pdf$/i.test(f.name) })), zoom: 1 };
+  renderAttend(); toast(`${fs.length} page${fs.length > 1 ? "s" : ""} attached. Key in days and OT for each staff.`, "info");
+};
+function attRowEntry(tr) {
+  const st = db.staff.find(s => s.id === tr.dataset.id);
+  const base = db.entries[st.id] || defaultEntry(st), e = { ...base };
+  AF.forEach(k => { const v = tr.querySelector(`[data-f="${k}"]`).value; e[k] = v === "" ? (k === "days" ? "" : 0) : +v; });
+  return { st, e };
+}
+function attPaint() {
+  const tot = { gross: 0, totalDed: 0, net: 0 }; let n = 0;
+  $("attOut").querySelectorAll("tbody tr[data-id]").forEach(tr => {
+    const { st, e } = attRowEntry(tr), on = e.days !== "";
+    const c = on ? calc(st, e) : null;
+    ["absent", "gross", "totalDed", "net"].forEach(k => tr.querySelector(`[data-k="${k}"]`).textContent = !c ? "-" : k === "absent" ? c.absent : rm(c[k]));
+    tr.classList.toggle("off", !on);
+    if (c) { n++; Object.keys(tot).forEach(k => tot[k] += c[k]); }
+  });
+  const f = $("attOut").querySelector("tfoot");
+  f.querySelector('[data-k="cnt"]').textContent = `TOTAL (${n} staff keyed in)`;
+  Object.entries(tot).forEach(([k, v]) => f.querySelector(`[data-k="${k}"]`).textContent = rm(r2(v)));
+}
+function renderAttend() {
+  if (!att) { $("attOut").innerHTML = ""; return; }
+  const staff = db.staff.filter(s => isActive(s) || db.entries[s.id]);
+  const pages = att.files.map(f => f.pdf ? `<iframe src="${f.url}" title="${esc(f.name)}"></iframe>` : `<img src="${f.url}" alt="${esc(f.name)}" style="width:${att.zoom * 100}%">`).join("");
+  const cell = (k, v, w = 64) => `<td><input type="number" min="0" step="${k === "ot" || k === "days" || k === "sick" || k === "abs" || k === "half" ? "0.5" : "0.01"}" data-f="${k}" value="${v}" style="width:${w}px"></td>`;
+  $("attOut").innerHTML = `<div class="attWrap">
+    <div class="attSheet"><div class="btns" style="margin:0 0 8px">
+        <b style="align-self:center">${esc(att.files.map(f => f.name).join(", "))}</b>
+        <button class="btn sm alt" data-z="-">－ Zoom out</button><button class="btn sm alt" data-z="+">＋ Zoom in</button></div>
+      <div class="attPages">${pages}</div></div>
+    <div class="attKey">${staff.length ? "" : `<p class="warn">No staff yet. Add staff in Staff Master first.</p>`}
+      <p class="muted" style="margin-top:0">Key in from the sheet. Leave <b>Days Worked</b> blank for staff not on this sheet (they are not saved).
+        Press <b>Enter</b> to go down to the next staff in the same column.</p>
+      <div class="scroll"><table id="attTable"><thead><tr><th>Emp ID</th><th>Staff Name</th><th>Days Worked</th><th>Paid Leave</th><th>Absent Lv</th><th>Half Days</th><th>OT Hrs</th>
+        <th>Allowance</th><th>Medical</th><th>Advance</th><th>Absent</th><th>Gross</th><th>Total Ded.</th><th>NET SALARY</th></tr></thead><tbody>` +
+      staff.map(st => { const e = db.entries[st.id], d = e || defaultEntry(st);
+        return `<tr data-id="${esc(st.id)}"><td>${esc(st.id)}</td><td style="white-space:nowrap">${esc(st.name)}${isActive(st) ? "" : " (Resigned)"}</td>` +
+          cell("days", e ? +e.days : "") + cell("sick", +d.sick || 0) + cell("abs", +d.abs || 0) + cell("half", +d.half || 0) + cell("ot", +d.ot || 0) +
+          cell("allow", +d.allow || 0, 80) + cell("med", +d.med || 0, 80) + cell("adv", +d.adv || 0, 80) +
+          `<td class="c" data-k="absent"></td><td class="n" data-k="gross"></td><td class="n" data-k="totalDed"></td><td class="n net" data-k="net"></td></tr>`; }).join("") +
+      `</tbody><tfoot><tr><td colspan="10" data-k="cnt"></td><td></td><td class="n" data-k="gross"></td><td class="n" data-k="totalDed"></td><td class="n net" data-k="net"></td></tr></tfoot></table></div>
+      <div class="btns"><button class="btn ok" id="attSave">Save to payroll</button><button class="btn alt" id="attCancel">Close sheet</button></div></div></div>`;
+  const out = $("attOut");
+  out.querySelectorAll("[data-z]").forEach(b => b.onclick = () => {
+    att.zoom = Math.min(3, Math.max(0.5, att.zoom + (b.dataset.z === "+" ? 0.25 : -0.25)));
+    out.querySelectorAll(".attPages img").forEach(im => im.style.width = att.zoom * 100 + "%");
+  });
+  out.querySelectorAll("[data-f]").forEach(inp => {
+    inp.addEventListener("focus", () => inp.select());
+    inp.addEventListener("input", attPaint);
+    inp.addEventListener("keydown", ev => {
+      if (ev.key !== "Enter") return; ev.preventDefault();
+      const tr = inp.closest("tr").nextElementSibling, nx = tr && tr.querySelector(`[data-f="${inp.dataset.f}"]`);
+      (nx || $("attSave")).focus();
+    });
+  });
+  attPaint();
+  $("attCancel").onclick = () => { att.files.forEach(f => URL.revokeObjectURL(f.url)); att = null; renderAttend(); toast("Attendance sheet closed.", "info"); };
+  $("attSave").onclick = saveAttend;
+}
+async function saveAttend() {
+  const list = [...$("attOut").querySelectorAll("tbody tr[data-id]")].map(attRowEntry).filter(x => x.e.days !== "");
+  if (!list.length) return toast("Key in Days Worked for at least one staff.", "err");
+  for (const { st, e } of list) {
+    if (AF.some(k => +e[k] < 0)) return toast(`${st.name}: values cannot be negative.`, "err");
+    if (+e.days + (+e.sick) + (+e.abs) > 31) return toast(`${st.name}: Days Worked + Paid Leave + Absent Leave cannot exceed 31.`, "err");
+  }
+  const rep = list.filter(({ st }) => db.entries[st.id]).length;
+  if (!await ask1("Save attendance to payroll?", `Days worked, OT and deductions for ${list.length} staff go into the ${db.settings.month} payroll.` +
+    (rep ? ` ${rep} of them already have an entry this month — it will be replaced.` : ""), { ok: "Save to payroll" })) return;
+  const ids = list.map(({ st, e }) => {
+    AF.forEach(k => e[k] = String(e[k])); delete e.rid; e.otRate = +st.otRate || 0;
+    const rid = newRecord(st, e); db.entries[st.id] = e; return rid;
+  });
+  save(); refreshDropdowns(); render(); attPaint();
+  showTab("list");
+  toast(`Attendance saved for ${list.length} staff (${ids[0]}${ids.length > 1 ? " to " + ids[ids.length - 1] : ""}).`);
+}
 
 // ---------------- list
 const COLS = [["No"], ["Emp ID"], ["Staff Name"], ["Group"], ["Basic", "basic"], ["Days"], ["Paid Leave"], ["Absent"], ["Half Days"], ["OT Hrs"],
@@ -1103,7 +1460,7 @@ function renderList() {
 $("bAddAll").onclick = async () => {
   const todo = db.staff.filter(s => isActive(s) && !db.entries[s.id]);
   if (!todo.length) return toast(db.staff.length ? "All staff are already in this month's payroll." : "No staff yet. Load your staff file in Settings first.", "err");
-  if (!await ask("Add all staff?", `Add ${todo.length} staff with full attendance and their usual allowance/PCB? You can then edit anyone who was absent or did OT.`, { ok: "Add all" })) return;
+  if (!await ask("Add all staff?", `Add ${todo.length} staff with full attendance and their usual allowance? You can then edit anyone who was absent or did OT.`, { ok: "Add all" })) return;
   const ids = todo.map(s => { const e = defaultEntry(s); const rid = newRecord(s, e); db.entries[s.id] = e; return rid; });
   save(); refreshDropdowns(); renderList();
   toast(`${todo.length} staff added — Entry IDs ${ids[0]} to ${ids[ids.length - 1]}.`); $("listTable").querySelectorAll("tbody tr").forEach(flash);
@@ -1193,18 +1550,18 @@ function slipHTML(st, e) {
   const line = (a, b) => `<tr><td>${a}</td><td class="n">${rm(b)}</td></tr>`;
   return `<div class="slip">
     <div class="sh">
-      ${s.logo ? `<img src="${s.logo}" alt="">` : ""}
+      ${s.logo ? `<img src="${esc(s.logo)}" alt="">` : ""}
       <div class="co"><b>${esc(s.company)}</b><span>${esc(coLines())}</span></div>
       <div class="tt"><b>PAYSLIP</b><span>${esc(s.month)}</span><span>Entry ID: ${esc(e.rid || "-")}</span></div>
     </div>
     <table class="info">
       <tr><td>Name</td><td>${esc(st.name)}</td><td>Emp ID</td><td>${esc(st.id)}</td></tr>
       <tr><td>Group</td><td>${esc(st.group || "")}${st.desig ? " / " + esc(st.desig) : ""}</td><td></td><td></td></tr>
-      <tr><td>Bank</td><td>${esc(st.bank || "-")} ${esc(st.acc || "")}</td><td>Days/Paid Leave/Absent/OT</td><td>${e.days} / ${e.sick} / ${c.absent} / ${+e.ot || 0} hrs × RM ${rm(+st.otRate || 0)}</td></tr>
+      <tr><td>Bank</td><td>${esc(st.bank || "-")} ${esc(st.acc || "")}</td><td>Days/Paid Leave/Absent/OT</td><td>${esc(e.days)} / ${esc(e.sick)} / ${c.absent} / ${+e.ot || 0} hrs × RM ${rm(+st.otRate || 0)}</td></tr>
     </table>
     <div class="two">
       <table><thead><tr><th colspan="2">EARNINGS (RM)</th></tr></thead><tbody>
-        ${line("Basic Salary", c.basic)}${line("Overtime Pay", c.otPay)}${line("Allowance", c.allow)}</tbody>
+        ${line(c.byDay ? `Daily Pay (${(+e.days || 0) + (+e.sick || 0)} days × RM ${rm(+st.dailyRate)})` : "Basic Salary", c.basic)}${line("Overtime Pay", c.otPay)}${line("Allowance", c.allow)}</tbody>
         <tfoot>${line("Gross Pay", c.gross + c.absentDed + c.halfDed)}</tfoot></table>
       <table><thead><tr><th colspan="2">DEDUCTIONS (RM)</th></tr></thead><tbody>
         ${line(`Absent (${c.absent} day${c.absent === 1 ? "" : "s"})`, c.absentDed)}${c.halfDays ? line(`Half Day Leave (${c.halfDays})`, c.halfDed) : ""}${line("Medical", c.med)}${line("Advance", c.adv)}</tbody>
@@ -1261,7 +1618,7 @@ function drawSlip(doc, st, e, top) {
     head: [[title, "RM"]], body: lines.map(([a, b]) => [a, rm(b)]), foot: [[foot[0], rm(foot[1])]],
     styles: { fontSize: 8.5, cellPadding: 1.4 }, headStyles: { fillColor: [31, 56, 100] }, footStyles: { fillColor: [226, 239, 218], textColor: 0 },
     columnStyles: { 1: { halign: "right" } }, didParseCell: d => { if (d.column.index === 1) d.cell.styles.halign = "right"; } });
-  box(L, "EARNINGS", [["Basic Salary", c.basic], ["Overtime Pay", c.otPay], ["Allowance", c.allow]], ["Gross Pay", c.gross + c.absentDed + c.halfDed]);
+  box(L, "EARNINGS", [[c.byDay ? `Daily Pay (${(+e.days || 0) + (+e.sick || 0)} days × RM ${rm(+st.dailyRate)})` : "Basic Salary", c.basic], ["Overtime Pay", c.otPay], ["Allowance", c.allow]], ["Gross Pay", c.gross + c.absentDed + c.halfDed]);
   const y1 = doc.lastAutoTable.finalY;
   box(L + half + 6, "DEDUCTIONS", [[`Absent (${c.absent} day${c.absent === 1 ? "" : "s"})`, c.absentDed], ...(c.halfDays ? [[`Half Day Leave (${c.halfDays})`, c.halfDed]] : []), ["Medical", c.med], ["Advance", c.adv]], ["Total Deductions", c.totalDed + c.absentDed + c.halfDed]);
   const ny = Math.max(y1, doc.lastAutoTable.finalY) + 4;
@@ -1327,7 +1684,7 @@ function renderStaff() {
   $("staffCount").textContent = `Staff list — ${active.length} active`;
   $("resignedCount").textContent = `Resigned staff — ${gone.length}`;
   $("staffTable").innerHTML = `<thead><tr><th>Emp ID</th><th>Name</th><th>Group</th><th>Basic (RM)</th><th>Daily Rate</th><th>OT Rate/hr</th><th>Usual Allow.</th><th></th></tr></thead><tbody>` +
-    (active.length ? active.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.group)}</td><td class="n">${rm(+s.basic)}</td>
+    (active.length ? active.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.name)}${!(+s.basic) && !(+s.dailyRate) ? ' <b style="color:#e65100">⚠ set Basic or Daily Rate</b>' : ""}</td><td>${esc(s.group)}</td><td class="n">${rm(+s.basic)}</td>
       <td class="n">${s.dailyRate ? rm(+s.dailyRate) : "auto"}</td><td class="n">${s.otRate ? rm(+s.otRate) : "-"}</td>
       <td class="n">${rm(+s.allow || 0)}</td>
       <td><button class="btn sm" data-e="${esc(s.id)}" style="font-weight:bold">✎ Edit</button> <button class="btn sm alt" data-r="${esc(s.id)}">Resign</button> <button class="btn del" data-d="${esc(s.id)}">Delete</button></td></tr>`).join("")
@@ -1407,14 +1764,17 @@ function renderSettings() {
   $("setGrid").innerHTML = SETF.map(([k, l, t]) => `<label>${l}<input data-s="${k}" type="${t}" step="any" value="${esc(s[k])}"></label>`).join("");
 }
 $("setSave").onclick = () => {
-  document.querySelectorAll("[data-s]").forEach(i => db.settings[i.dataset.s] = i.type === "number" ? +i.value : i.value);
-  if (!(db.settings.workDays > 0)) return toast("Working days must be above 0.", "err");
-  document.querySelectorAll("[data-g]").forEach(i => db.settings[i.dataset.g][+i.dataset.i][+i.dataset.j] = +i.value);
-  save(); refreshDropdowns(); toast("Settings saved.");
+  const ns = structuredClone(db.settings);
+  document.querySelectorAll("[data-s]").forEach(i => ns[i.dataset.s] = i.type === "number" ? +i.value : i.value.trim());
+  if (!(ns.workDays > 0 && ns.workDays <= 31)) { renderSettings(); return toast("Working days must be between 1 and 31. Nothing changed.", "err"); }
+  if (!ns.month) { renderSettings(); return toast("Payroll month cannot be empty. Nothing changed.", "err"); }
+  document.querySelectorAll("[data-g]").forEach(i => ns[i.dataset.g][+i.dataset.i][+i.dataset.j] = +i.value);
+  db.settings = ns; save(); render(); refreshDropdowns(); toast("Settings saved.");
 };
 $("setReset").onclick = async () => {
   if (!await ask("Restore default settings?", "Working days go back to the default. Company name and month are kept.", { ok: "Restore" })) return;
-  const { company, month } = db.settings; db.settings = { ...structuredClone(DEFAULTS), company, month };
+  const keep = {}; ["company", "month", "logo", "coReg", "address", "phone", "email", "skin"].forEach(k => { if (db.settings[k] !== undefined) keep[k] = db.settings[k]; });
+  db.settings = { ...structuredClone(DEFAULTS), ...keep };
   save(); refreshDropdowns(); renderSettings(); toast("Default settings restored.");
 };
 $("dBackup").onclick = () => {
@@ -1427,7 +1787,9 @@ $("dRestore").onchange = ev => {
       const d = JSON.parse(t); if (!d.settings || !Array.isArray(d.staff)) throw 0;
       if (db.staff.length && !await ask("Replace current data?", `This replaces the ${db.staff.length} staff and entries currently in this browser with the ${d.staff.length} staff in the file.`, { ok: "Replace", danger: true })) { ev.target.value = ""; return; }
       d.entries = d.entries || {}; d.records = d.records || []; d.seq = d.seq || 0; d.settings = { ...structuredClone(DEFAULTS), ...d.settings };
-      db = d; migrate(); save(); refreshDropdowns(); render(); fillForm(); toast(`Loaded ${d.staff.length} staff.`);
+      if (d.settings.logo && !/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(d.settings.logo)) delete d.settings.logo;
+      if (!(+d.settings.workDays > 0)) d.settings.workDays = DEFAULTS.workDays;
+      db = d; migrate(); save(); applySkin(); refreshDropdowns(); render(); fillForm(); toast(`Loaded ${d.staff.length} staff.`);
     } catch (e) { toast("That file is not a valid payroll backup.", "err"); }
     ev.target.value = "";
   });
@@ -1464,6 +1826,31 @@ $("recTable").addEventListener("click", async ev => {
   save(); refreshDropdowns(); render();
   toast(`${r.rid} deleted.`, "info");
 });
+// Delete data: saved records + this month's payroll + staff names. With a search / filter, only the staff in the records shown.
+// Must type DELETE. Company details and settings are kept.
+$("rDelAll").onclick = async () => {
+  const filtered = $("rSearch").value.trim() || $("rShow").value !== "all";
+  const rs = recordRows().map(x => x.r);
+  if (filtered && !rs.length) return toast("No records shown in the list to delete.", "err");
+  if (!filtered && !rs.length && !db.staff.length) return toast("There is no data to delete.", "err");
+  const ids = new Set(filtered ? rs.map(r => r.staffId) : db.staff.map(s => s.id));
+  const recs = filtered ? (db.records || []).filter(r => ids.has(r.staffId)) : (db.records || []);
+  const names = db.staff.filter(s => ids.has(s.id)).length;
+  const typed = await ask1("Delete data and staff names?", (filtered
+      ? `For the ${ids.size} staff shown in the list: ${recs.length} saved record(s), their ${db.settings.month} payroll entries and ${names} staff name(s) will be deleted permanently.`
+      : `ALL data will be deleted permanently: ${recs.length} saved record(s), this month's payroll list and all ${names} staff names. Company details and settings are kept.`) +
+    " This cannot be undone. Type DELETE to confirm:", { ok: "Delete", danger: true, input: "" });
+  if (typed === null) return toast("Nothing deleted.", "info");
+  if (typed.toUpperCase() !== "DELETE") return toast("Nothing deleted — you must type DELETE.", "err");
+  if (filtered) {
+    db.records = (db.records || []).filter(r => !ids.has(r.staffId));
+    db.staff = db.staff.filter(s => !ids.has(s.id));
+    ids.forEach(id => delete db.entries[id]);
+  } else { db.records = []; db.staff = []; db.entries = {}; db.seq = 0; }
+  $("rSearch").value = ""; $("rShow").value = "all";
+  save(); refreshDropdowns(); fillForm(); render();
+  toast(`Deleted ${recs.length} saved record(s) and ${names} staff name(s).`, "info");
+};
 $("rSearch").addEventListener("input", renderRecords);
 $("rShow").onchange = renderRecords;
 function recordsWb() {
@@ -1527,6 +1914,18 @@ function viewExcel(wb, name) {
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && $("viewer")) closeViewer(); });
 function render() { renderList(); renderSlip(); renderStaff(); renderSettings(); renderRecords(); renderCompany(); }
 $("appVer").textContent = APP_VERSION;
+// ---------------- dashboard colour (Settings)
+const SKINS = ["greenblue", "ocean", "teal", "purple", "orange", "rose", "graphite"];
+function applySkin() {
+  const k = SKINS.includes(db.settings.skin) ? db.settings.skin : "greenblue";
+  document.documentElement.dataset.skin = k;
+  document.querySelectorAll("#skinPick button").forEach(b => b.classList.toggle("on", b.dataset.skin === k));
+}
+document.querySelectorAll("#skinPick button").forEach(b => b.onclick = () => {
+  db.settings.skin = b.dataset.skin; save(); applySkin();
+  toast("Colour changed: " + b.textContent.trim());
+});
+applySkin();
 autoAdvance(document.querySelector("#tab-entry .grid"), $("eSave"));
 autoAdvance(document.querySelector("#tab-staff .grid"), $("mSave"));
 autoAdvance($("setGrid"), $("setSave"));
