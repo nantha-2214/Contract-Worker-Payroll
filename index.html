@@ -652,6 +652,26 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   .attPages iframe { width: 100%; height: 76vh; border: 0; }
   #attTable tr.off td { opacity: .55; }
   #attTable input { padding: 4px 6px; }
+  /* Attach Attend File: read-from-sheet panel */
+  .arBox { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0 16px; background: var(--card); }
+  .arHead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; margin-bottom: 8px; }
+  .arRow { border-top: 1px solid var(--line); padding: 8px 0; }
+  .arTop { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .arNo { font-weight: 700; min-width: 18px; text-align: right; color: var(--muted); }
+  .arName { height: 30px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .arTop select { width: auto; min-width: 190px; padding: 4px 6px; }
+  .arTot { font-size: 13px; }
+  .arWarn { font-size: 12px; background: #fff3e0; color: #b45309; border: 1px solid #fdba74; border-radius: 999px; padding: 1px 8px; }
+  .arStrip { display: flex; gap: 2px; overflow-x: auto; padding-bottom: 2px; align-items: stretch; }
+  .arLbl { font-size: 11px; color: var(--muted); width: 40px; flex: none; align-self: center; }
+  .arC { position: relative; flex: none; width: 31px; height: 42px; border: 1px solid var(--line); border-radius: 5px; background: #fff; cursor: pointer; overflow: hidden; }
+  .arC img { position: absolute; left: 0; top: 0; width: 100%; height: 30px; object-fit: cover; opacity: .9; }
+  .arC b { position: absolute; left: 0; right: 0; bottom: 0; height: 13px; font: bold 11px/13px system-ui, sans-serif; text-align: center; background: #e8f5e9; color: #1b5e20; }
+  .arC.x b { background: #ffebee; color: #b71c1c; }
+  .arC i { position: absolute; right: 2px; top: 0; font: 8px/10px system-ui, sans-serif; color: #94a3b8; font-style: normal; }
+  .arC.unsure { border: 2px solid #f97316; }
+  .arC.off { background: #fce4ec; color: #ad1457; font: 9px/42px system-ui, sans-serif; text-align: center; cursor: default; }
+  .arC:hover:not(.off) { outline: 2px solid var(--brand2); }
   @media (max-width: 1100px) { .attWrap { grid-template-columns: 1fr; } .attSheet { position: static; } .attPages { max-height: 55vh; } }
   /* ================= v2.5 professional theme (look only — layout, contents and functions unchanged) ================= */
   :root {
@@ -907,7 +927,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     </div>
     <div id="eAttend" hidden>
       <p class="muted">Attach the printed / hand-written attendance &amp; OT sheet (photo or scan: JPG, PNG, HEIC or PDF — you can pick several pages).
-        The sheet is shown next to the staff list so you can key in each person's days and OT while reading it. Salary is calculated as you type.</p>
+        The marks are read automatically (✓ present, ✗ absent, ½ half day, numbers on the OT sheet = OT hours) and filled in below — check them against the sheet, fix anything, then save. Salary is calculated as you type.</p>
       <div class="btns">
         <label class="btn km" style="cursor:pointer">📎 Choose attendance sheet<input id="attFile" type="file" accept="image/*,.pdf,application/pdf" multiple hidden></label>
       </div>
@@ -1093,7 +1113,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <script>window.PRELOAD = {"settings": {"company": "Contract worker", "month": "Nov 2026", "workDays": 26, "hoursDay": 8, "otX": 1.5, "ceiling": 6000, "epfThreshold": 5000, "epf": [["Below 60 (11%)", 11.0, 13.0, 12.0], ["60 & above", 0.0, 4.0, 4.0], ["Foreign worker (2%)", 2.0, 2.0, 2.0], ["Not contributing", 0.0, 0.0, 0.0]], "socso": [["Cat 1 (below 60)", 0.5, 1.75], ["Cat 2 (60 & above)", 0.0, 1.25], ["Foreign worker (1.25%)", 1.25, 0.0], ["Not contributing", 0.0, 0.0]], "eis": [["Yes", 0.2, 0.2], ["No", 0.0, 0.0]], "l24": [["Yes", 0.75], ["No", 0.0]]}, "staff": [], "entries": {}};</script>
 <script>
 const KEY = "hr-payroll-v2";
-const APP_VERSION = "Version 2.9 — 2 Dec 2026";
+const APP_VERSION = "Version 3.0 — 3 Dec 2026";
 const DEFAULTS = {
   company: "Your Company", month: "October 2026",
   workDays: 26, hoursDay: 8, otX: 1.5, ceiling: 6000, epfThreshold: 5000,
@@ -1321,6 +1341,363 @@ $("eSave").onclick = () => {
 };
 $("eClear").onclick = () => { $("eStaff").value = ""; fillForm(); toast("Form cleared.", "info"); };
 
+// ---------------- AttRead: reads the printed attendance / OT sheets offline (nothing leaves the computer)
+// Photo or scanned PDF -> grid of date cells -> attendance cell: ✓ / ✗ / ½ / blank, OT cell: number / dash / blank.
+// Handwritten digits are matched against samples of the sheet's own handwriting, plus any the user has corrected.
+const AttRead = (() => {
+  const W = 2400;   // working width in pixels
+
+  // --- PDF: scanner-app PDFs hold one JPEG photo per page; pull those out (no PDF library needed)
+  function pdfPhotos(buf) {
+    const b = new Uint8Array(buf), s = new TextDecoder("latin1").decode(b), out = [];
+    const re = /\/DCTDecode/g; let m;
+    while ((m = re.exec(s))) {
+      const dict = s.slice(s.lastIndexOf("obj", m.index), m.index + 200);
+      const wm = /\/Width\s+(\d+)/.exec(dict), w = wm ? +wm[1] : 0;
+      const st = s.indexOf("stream", m.index); if (st < 0) continue;
+      let p = st + 6; if (s[p] === "\r") p++; if (s[p] === "\n") p++;
+      const end = s.indexOf("endstream", p); if (end < 0) continue;
+      let e = end; while (e > p && (b[e - 1] === 10 || b[e - 1] === 13)) e--;
+      re.lastIndex = end;
+      if (b[p] !== 0xff || b[p + 1] !== 0xd8) continue;          // not a JPEG
+      if (w ? w < 800 : e - p < 60000) continue;                   // logos / small images
+      out.push(new Blob([b.slice(p, e)], { type: "image/jpeg" }));
+    }
+    return out;
+  }
+  const loadImg = blob => new Promise((ok, bad) => {
+    const u = URL.createObjectURL(blob), i = new Image();
+    i.onload = () => ok(i); i.onerror = () => { URL.revokeObjectURL(u); bad(new Error("not an image")); }; i.src = u;
+  });
+
+  function pixels(img) {
+    const s = W / img.naturalWidth, h = Math.round(img.naturalHeight * s);
+    const c = document.createElement("canvas"); c.width = W; c.height = h;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, W, h);
+    const d = x.getImageData(0, 0, W, h).data, n = W * h;
+    const line = new Uint8Array(n), pink = new Uint8Array(n), mark = new Uint8Array(n);
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      const r = d[p], g = d[p + 1], b = d[p + 2], l = (r * 3 + g * 6 + b) / 10;
+      const blue = b - r > 28 && b - g > 10 && l < 200;           // pen ink
+      mark[i] = blue || l < 170 ? 1 : 0;
+      line[i] = !blue && l < 150 ? 1 : 0;                         // printed lines
+      pink[i] = r - g > 14 && r - b > 4 && l > 150 ? 1 : 0;       // shaded off-day column
+    }
+    return { w: W, h, line, pink, mark, canvas: c };
+  }
+  function peaks(prof, thr) {
+    const out = []; let s = -1;
+    for (let i = 0; i <= prof.length; i++) {
+      const on = i < prof.length && prof[i] >= thr;
+      if (on && s < 0) s = i;
+      if (!on && s >= 0) { out.push((s + i - 1) / 2); s = -1; }
+    }
+    return out;
+  }
+  const median = a => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
+  const merge = (ls, prof, gap) => ls.reduce((a, v) => {
+    const l = a[a.length - 1];
+    if (l !== undefined && v - l < gap) { if (prof[Math.round(v)] > prof[Math.round(l)]) a[a.length - 1] = v; } else a.push(v);
+    return a;
+  }, []);
+
+  // table grid: row boundaries of the name rows, column boundaries of the date columns
+  function grid(P) {
+    const { w, h, line } = P;
+    const sm = a => a.map((v, i) => Math.max(v, a[i - 1] || 0, a[i + 1] || 0));
+    const colP = new Float32Array(w);
+    for (let x = 0; x < w - 1; x++) { let c = 0; for (let y = 0; y < h; y++) c += line[y * w + x] | line[y * w + x + 1]; colP[x] = c; }
+    const vl0 = peaks(sm(colP), h * 0.13);
+    if (vl0.length < 10) return null;
+    const x0 = Math.round(vl0[0]), x1 = Math.round(vl0[vl0.length - 1]);
+    const rowP = new Float32Array(h);
+    for (let y = 1; y < h - 1; y++) { let c = 0; for (let x = x0; x <= x1; x++) { const i = y * w + x; c += line[i] | line[i - w] | line[i + w]; } rowP[y] = c; }
+    const hl = merge(peaks(rowP, (x1 - x0) * 0.4), rowP, 12);
+    const gaps = hl.slice(1).map((v, i) => v - hl[i]);
+    const rh = median(gaps.slice(-6));
+    let k = hl.length - 1;
+    while (k > 0 && Math.abs(hl[k] - hl[k - 1] - rh) < rh * 0.16) k--;   // equal-height name rows, counted up from the bottom
+    const rows = hl.slice(k);
+    if (rows.length < 2) return null;
+    const ya = Math.round(rows[0]), yb = Math.round(rows[rows.length - 1]);
+    const cp = new Float32Array(w);
+    for (let x = 0; x < w - 1; x++) { let c = 0; for (let y = ya; y <= yb; y++) c += line[y * w + x] | line[y * w + x + 1]; cp[x] = c; }
+    const cand = peaks(sm(cp), (yb - ya) * 0.55);
+    const cw = median(cand.slice(1).map((v, i) => v - cand[i]).filter(g => g > 15));
+    const kept = merge(cand, cp, cw * 0.6);                               // drops paper folds / pen strokes between lines
+    const kg = kept.slice(1).map((v, i) => v - kept[i]);
+    let ni = 0; for (let i = 1; i < Math.min(4, kg.length); i++) if (kg[i] > kg[ni]) ni = i;   // widest = name column
+    const cols = kept.slice(ni + 1);
+    if (cols.length < 8) return null;
+    return { rows, cols, nameX: [kept[ni], kept[ni + 1]], rh, cw };
+  }
+
+  function cell(P, xa, xb, ya, yb) {
+    const ix = (xb - xa) * 0.1, iy = (yb - ya) * 0.1;
+    const X0 = Math.round(xa + ix), X1 = Math.round(xb - ix), Y0 = Math.round(ya + iy), Y1 = Math.round(yb - iy);
+    const pts = []; let pinkN = 0, tot = 0;
+    for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+      const i = y * P.w + x; tot++;
+      if (P.mark[i]) pts.push([x - X0, y - Y0]); else if (P.pink[i]) pinkN++;
+    }
+    return { pts, pink: pinkN / tot, cw: X1 - X0, ch: Y1 - Y0 };
+  }
+  // pen strokes in a cell: 8-connected (gaps up to 2px bridged), specks dropped
+  function strokes(c) {
+    const n = c.pts.length, g = new Int32Array(c.cw * c.ch).fill(-1);
+    c.pts.forEach(([x, y], k) => g[y * c.cw + x] = k);
+    const seen = new Uint8Array(n), comps = [];
+    for (let k = 0; k < n; k++) {
+      if (seen[k]) continue;
+      const ids = [], st = [k]; seen[k] = 1;
+      let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+      while (st.length) {
+        const id = st.pop(), [x, y] = c.pts[id]; ids.push(id);
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= c.cw || yy >= c.ch) continue;
+          const m = g[yy * c.cw + xx]; if (m >= 0 && !seen[m]) { seen[m] = 1; st.push(m); }
+        }
+      }
+      if (ids.length >= 12) comps.push({ ids, size: ids.length, x0, x1, y0, y1, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+    }
+    return comps.sort((a, b) => b.size - a.size);
+  }
+  // box and 3x3 zone shares (%) of a set of pen pixels
+  function shape(pts) {
+    const n = pts.length;
+    const xs = pts.map(p => p[0]).sort((a, b) => a - b), ys = pts.map(p => p[1]).sort((a, b) => a - b);
+    const q = (a, f) => a[Math.min(a.length - 1, Math.floor(a.length * f))];
+    const bx0 = q(xs, 0.03), bx1 = q(xs, 0.97) + 1, by0 = q(ys, 0.03), by1 = q(ys, 0.97) + 1;
+    const z = new Array(9).fill(0);
+    for (const [x, y] of pts) {
+      const zx = Math.min(2, Math.max(0, Math.floor((x - bx0) / (bx1 - bx0) * 3))), zy = Math.min(2, Math.max(0, Math.floor((y - by0) / (by1 - by0) * 3)));
+      z[zy * 3 + zx]++;
+    }
+    return { n, bw: bx1 - bx0, bh: by1 - by0, z: z.map(v => Math.round(v / n * 100)) };
+  }
+  function feats(c) {
+    const all = strokes(c);
+    const inkN = all.reduce((s, k) => s + k.size, 0);
+    if (!all.length || inkN < 45) return { blank: true };
+    const main = all.filter(k => k.size >= all[0].size * 0.3 && !(k.w < 8 && k.y0 <= 2 && k.y1 >= c.ch - 3));
+    if (!main.length) return { blank: true };
+    const thin = main.every(k => k.w < 8), y0 = Math.min(...main.map(k => k.y0)), y1 = Math.max(...main.map(k => k.y1));
+    if (thin && main.length > 1 && y0 <= 2 && y1 >= c.ch - 3) return { blank: true };   // a ruled line / paper fold broken in pieces, not a mark
+    const pts = main.flatMap(k => k.ids.map(id => c.pts[id]));
+    return { ...shape(pts), comps: main, all, cw: c.cw, ch: c.ch, pts, cellPts: c.pts };
+  }
+  // 10x10 picture of the strokes (aspect kept), blurred, unit length
+  function vec(pts) {
+    let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const S = Math.max(x1 - x0, y1 - y0) + 1, ox = (S - (x1 - x0 + 1)) / 2, oy = (S - (y1 - y0 + 1)) / 2, N = 10;
+    const g = new Float32Array(N * N);
+    for (const [x, y] of pts) {
+      const gx = (x - x0 + ox) / S * N - 0.5, gy = (y - y0 + oy) / S * N - 0.5;
+      for (let j = Math.floor(gy) - 1; j <= Math.floor(gy) + 2; j++) for (let i = Math.floor(gx) - 1; i <= Math.floor(gx) + 2; i++) {
+        if (i < 0 || j < 0 || i >= N || j >= N) continue;
+        g[j * N + i] += Math.exp(-((i - gx) ** 2 + (j - gy) ** 2) / 0.8);
+      }
+    }
+    return unit(Array.from(g));
+  }
+  function unit(a) { let m = 0; for (const v of a) m += v * v; m = Math.sqrt(m) || 1; return a.map(v => Math.round(v / m * 1000) / 1000); }
+  function ar(pts) { let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return (x1 - x0 + 1) / (y1 - y0 + 1); }
+
+  // --- digit samples from the Nov 2026 sheet's handwriting (label, aspect x100, 100 picture values in base 36)
+  const SEED = "208304dij910002cg9gd10007ja3ec1000boa5g810009jaaf40000256eb10100019g75897204hkghlmh51cnjea99622cc5211100 208117gkk700006igaib10008d53hc10002215ia10000019i60000002fg30110006kd4699302dpjikjh517moiea6511ah8311000 207917jmg300004ghcj700005h75h700002526j700000019j50000002eg30000005kha842004eqnljib13gpf767bb25ig4000121 2104027fkka1003bhecgi500bia318i600hc2019f300b5003fc20021019i81000005infc73003enlhjke02ahb535bd02a8200012 2087014chjf30005egach4003eg629h4009i712de200cf306h91006612de30001118i92110004iogbdb303dmjhilj604d9434672 209704cjlb10004efbih3000ci72eh3000ic22ec2000e615f71000311af41110003fd8bdc5019mkjjhkd05ilf9537717e7210011 2122014775200039gijj9100eic78hd200hb203fc100c5018h81006215fd3121014fjb9cfa03epojjilh04egb7648b0122100012 4096gc20285000ie205ha100fd205hd200dd203ee431fd203difd6hc46cjjc83fhfhhje310ekhc8fe20057523ef300000019b200 305204gmnm8100029chm80000015gh4000001bka1000004ii62000004glhc5100015biod2000258gl810017jmja200007hg72000 210018hije3000ahd7ah7000hd303ga100b5004g810032019g40000005hd5421002dnhiig902ampjgfie17iha4224318b4100000 2100bhiic30000ie9dj700007418i70000102cg40000006hb1000003df5122312aib6adfg79kliihgfjchmjfa633659852100000 4100961004d810gd2006i910gc2006i810ha1006h832ja1019kfc8ib36aing94hhfiiki610cgfc7df30023321bf3000000179200 30744fjkjkf3003cfbajh4000222ai91000004hd30000006jd52100003ejif7100014ajof3001468hka1004gkjg820004eea4100 2072015ciki50015fhbai8003ef515h8006h8117h6005ea53de300148cdh8100001bmd3000002ch62441018kgbeif3019jiigfb2 2089039fjj70005dg99j9100fi825i9100ed217i60003311bg40000005hb1000001bi61133006hd46bhc02enffjkh803ekifd831 209603chid30003bgcbh7000ch825h9100jg528h6000ff85df30005538h91000003df30000018ib4555204gnhfhhhb05figda8cb 30766immijk91038cd7dk81001125fe3000002ch61000017ha1000001cf30000002ef42220001bigggc30347dlpld328ccfgd730 305804fjjiki5006kia9hi4002995dj9100013cia2000004hc20000004gd510000019jh50002348im70019ijkjc30019hgc62000 2078014diig30016ff89h5005ig518h5006h712ef20026217h81000003ee3000001ah84541006kkgjlh402frmfeca304ed621110 2093015eijd30015de9bg4005fd417f400fi712ce300c8117g91002104fe3000003ch8455302blhegiic18lplgdaa819eb731111 2073029gfh910019ia5da1004if33fa1003fa17i80001433df30000018i81000004gf3100003dja898301aoollllc11bifc97cb1 4093110007c300881019g410ge2019ja74hf202bokd5hg56bknb41fmjjilj4007fgb7ff30012212ee20000002dd20000001ab200";
+  const seed = SEED.split(" ").map(t => ({ lab: t[0], ar: +t.slice(1, 4) / 100, v: unit([...t.slice(4)].map(ch => parseInt(ch, 36))) }));
+  // digits with no handwriting sample yet are drawn from fonts, so they can still be told apart
+  let fontT = null;
+  function fontTemplates() {
+    if (fontT) return fontT;
+    fontT = [];
+    const c = document.createElement("canvas"); c.width = 60; c.height = 80;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    for (const f of ["Bradley Hand", "Chalkboard", "Comic Sans MS", "Arial"]) for (const d of "056789") {
+      x.fillStyle = "#fff"; x.fillRect(0, 0, 60, 80); x.fillStyle = "#000"; x.font = `56px "${f}", sans-serif`;
+      x.textBaseline = "middle"; x.textAlign = "center"; x.fillText(d, 30, 42);
+      const px = x.getImageData(0, 0, 60, 80).data, pts = [];
+      for (let i = 0; i < 4800; i++) if (px[i * 4] < 128) pts.push([i % 60, Math.floor(i / 60)]);
+      if (pts.length > 20) fontT.push({ lab: d, ar: ar(pts), v: vec(pts), font: true });
+    }
+    return fontT;
+  }
+  function digit(pts, learned) {
+    const a = ar(pts);
+    if (a <= 0.5) return { val: "1", sure: a <= 0.42 };
+    const v = vec(pts), dot = (p, q) => p.reduce((s, x, i) => s + x * q[i], 0);
+    const T = [...seed, ...(learned || []), ...fontTemplates()];
+    const sc = T.map(t => ({ lab: t.lab, s: dot(v, t.v) - 0.3 * Math.abs(Math.log(a / t.ar)) - (t.font ? 0.08 : 0) })).sort((p, q) => q.s - p.s);
+    const best = sc[0], other = sc.find(t => t.lab !== best.lab);
+    return { val: best.lab, sure: best.s >= 0.75 && (!other || best.s - other.s >= 0.05), v, ar: a };
+  }
+
+  // --- attendance cell -> "T" tick, "X" cross, "H" half day, "" blank
+  function attCell(f) {
+    if (f.blank) return { val: "", sure: true };
+    // ½ : a "1", a slash and a "2" -> three strokes, or two with one tall thin stroke
+    const big = f.all.filter(k => k.size >= f.all[0].size * 0.2);
+    const tallThin = f.comps.some(k => k.h >= f.ch * 0.6 && k.w <= k.h * 0.5);
+    if (big.length >= 3 || (f.comps.length >= 2 && tallThin)) return { val: "H", sure: false };
+    const sc = Math.min(4, f.z[8] / 4) + (f.bw <= f.cw * 0.7) + (f.z[0] >= 6) + (f.bh / f.bw >= 0.85) - (f.bw >= f.cw * 0.86);
+    return { val: sc >= 3 ? "X" : "T", sure: sc < 2.25 || sc > 3.75 };
+  }
+  // --- OT cell -> hours as text ("" blank, "0" for a dash)
+  function otCell(f, learned) {
+    if (f.blank) return { val: "", sure: true };
+    if (f.bw >= f.bh * 1.8 && f.bh <= f.ch * 0.4) return { val: "0", sure: true };
+    const parts = f.comps.filter(k => k.h >= f.ch * 0.35).sort((p, q) => p.x0 - q.x0);
+    if (parts.length > 1 && parts.every((k, i) => !i || k.x0 > parts[i - 1].x1 - 2)) {     // side-by-side digits: 10, 12 ...
+      const rs = parts.map(k => digit(k.ids.map(id => f.cellPts[id]), learned));
+      return { val: rs.map(r => r.val).join(""), sure: false };
+    }
+    return digit(f.pts, learned);
+  }
+
+  // --- read one page photo
+  function readPage(img, learned) {
+    const P = pixels(img), g = grid(P);
+    if (!g) return null;
+    const nr = g.rows.length - 1, nc = g.cols.length - 1;
+    const cells = [], pinkCol = new Array(nc).fill(0);
+    for (let r = 0; r < nr; r++) {
+      cells.push([]);
+      for (let j = 0; j < nc; j++) {
+        const c = cell(P, g.cols[j], g.cols[j + 1], g.rows[r], g.rows[r + 1]);
+        pinkCol[j] += c.pink / nr;
+        cells[r].push(feats(c));
+      }
+    }
+    const off = pinkCol.map(p => p > 0.25);
+    // which kind of sheet: ticks are wide marks with an empty bottom-right corner
+    let marks = 0, ticks = 0;
+    cells.forEach(row => row.forEach((f, j) => { if (f.blank || off[j]) return; marks++; if (f.bw >= f.cw * 0.7 && f.z[8] <= 3) ticks++; }));
+    const kind = marks && ticks / marks >= 0.3 ? "att" : "ot";
+    const crop = (x0, y0, x1, y1, sc) => {
+      const c = document.createElement("canvas"); c.width = Math.max(1, Math.round((x1 - x0) * sc)); c.height = Math.max(1, Math.round((y1 - y0) * sc));
+      c.getContext("2d").drawImage(P.canvas, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.8);
+    };
+    const rows = [];
+    for (let r = 0; r < nr; r++) {
+      const y0 = g.rows[r], y1 = g.rows[r + 1];
+      const read = cells[r].map((f, j) => {
+        if (off[j]) return { day: j + 1, off: true, val: "", sure: true };
+        const res = kind === "att" ? attCell(f) : otCell(f, learned);
+        return { day: j + 1, val: res.val, sure: res.sure, v: res.v, ar: res.ar,
+                 img: f.blank ? null : crop(g.cols[j] - 4, y0 - 4, g.cols[j + 1] + 4, y1 + 4, 0.75) };
+      });
+      rows.push({ no: r + 1, used: read.some(c => c.val !== ""), cells: read, nameImg: crop(g.nameX[0] + 3, y0 + 3, g.nameX[1] - 3, y1 - 3, 0.6) });
+    }
+    return { kind, days: nc, off, rows };
+  }
+  return { pdfPhotos, loadImg, readPage };
+})();
+
+// Read-from-sheet panel: shows every mark it read (with the picture of the cell), lets the user fix any of them,
+// links each sheet row to a staff member (remembered for next month) and fills the key-in grid below.
+const AR = { busy: false, rows: [], note: "", pages: 0 };
+const AR_SYM = { T: "✓", X: "✗", H: "½", "": "·" };
+async function readSheets(fs) {
+  Object.assign(AR, { busy: true, rows: [], note: "", pages: 0 }); paintRead();
+  await new Promise(r => setTimeout(r, 30));
+  const learned = db.ocrDigits || [], photos = [];
+  for (const f of fs) {
+    if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+      const ph = AttRead.pdfPhotos(await f.arrayBuffer());
+      if (!ph.length) AR.note += `${f.name}: no scanned page photo inside this PDF — attach a photo (JPG/PNG) of the sheet instead. `;
+      ph.forEach((b, i) => photos.push({ b, name: `${f.name} page ${i + 1}` }));
+    } else photos.push({ b: f, name: f.name });
+  }
+  const pages = [];
+  for (const p of photos) {
+    try {
+      const r = AttRead.readPage(await AttRead.loadImg(p.b), learned);
+      if (r) pages.push(r); else AR.note += `${p.name}: could not find the table lines. `;
+    } catch (e) { AR.note += `${p.name}: could not open this picture${/\.hei[cf]$/i.test(p.name) ? " (HEIC opens only in Safari)" : ""}. `; }
+    await new Promise(r => setTimeout(r, 0));
+  }
+  AR.pages = pages.length;
+  // the n-th attendance page goes with the n-th OT page; sheet rows are matched by row number
+  const A = pages.filter(p => p.kind === "att"), O = pages.filter(p => p.kind === "ot");
+  for (let i = 0; i < Math.max(A.length, O.length); i++) {
+    const a = A[i], o = O[i], n = Math.max(a ? a.rows.length : 0, o ? o.rows.length : 0);
+    for (let r = 0; r < n; r++) {
+      const ra = a && a.rows[r], ro = o && o.rows[r];
+      if (!(ra && ra.used) && !(ro && ro.used)) continue;
+      const key = `${i + 1}-${r + 1}`;
+      AR.rows.push({ key, no: r + 1, att: ra && ra.used ? ra : null, ot: ro && ro.used ? ro : null,
+                     nameImg: (ra || ro).nameImg, staff: (db.attMap || {})[key] || "" });
+    }
+  }
+  AR.busy = false;
+  paintRead(); fillFromRead();
+  if (AR.rows.length) toast(`Read ${AR.rows.length} worker${AR.rows.length > 1 ? "s" : ""} from the sheet. Check the orange marks, then Save to payroll.`, "info");
+  else toast("No marks could be read from this sheet. Key in by hand.", "err");
+}
+function arTotals(row) {
+  const n = k => row.att ? row.att.cells.filter(c => c.val === k).length : 0;
+  const T = n("T"), X = n("X"), H = n("H");
+  const ot = row.ot ? Math.round(row.ot.cells.reduce((s, c) => s + (parseFloat(c.val) || 0), 0) * 100) / 100 : 0;
+  const unsure = [row.att, row.ot].reduce((s, x) => s + (x ? x.cells.filter(c => !c.off && !c.sure).length : 0), 0);
+  const otOnAbsent = row.att && row.ot ? row.ot.cells.filter((c, j) => (parseFloat(c.val) || 0) > 0 && row.att.cells[j] && row.att.cells[j].val === "X").map(c => c.day) : [];
+  return { T, X, H, days: T + H, ot, unsure, otOnAbsent };
+}
+function fillFromRead() {
+  const out = $("attOut"); if (!out) return;
+  for (const row of AR.rows) {
+    if (!row.staff) continue;
+    const tr = out.querySelector(`#attTable tbody tr[data-id="${CSS.escape(row.staff)}"]`); if (!tr) continue;
+    const t = arTotals(row), set = (k, v) => { const i = tr.querySelector(`[data-f="${k}"]`); if (i) i.value = v; };
+    if (row.att) { set("days", t.days); set("half", t.H); set("abs", t.X); }
+    if (row.ot) set("ot", t.ot);
+  }
+  if (out.querySelector("#attTable")) attPaint();
+}
+function paintRead() {
+  const box = $("attRead"); if (!box) return;
+  if (AR.busy) { box.innerHTML = `<div class="arBox"><b>📖 Reading the sheet…</b> <span class="muted">finding the table and reading each mark (nothing is sent anywhere)</span></div>`; return; }
+  if (!AR.rows.length && !AR.note) { box.innerHTML = ""; return; }
+  const staff = db.staff.filter(s => isActive(s) || db.entries[s.id]);
+  const taken = {}; AR.rows.forEach(r => { if (r.staff) taken[r.staff] = (taken[r.staff] || 0) + 1; });
+  const strip = (row, part, kind) => !part ? "" : `<div class="arStrip"><span class="arLbl">${kind === "att" ? "Attend" : "OT"}</span>` +
+    part.cells.map((c, j) => c.off ? `<div class="arC off" title="${c.day}: off day">${c.day}</div>` :
+      `<div class="arC${c.sure ? "" : " unsure"}${c.val === "X" ? " x" : ""}" data-k="${row.key}" data-t="${kind}" data-j="${j}" title="${c.day}: click to change">` +
+      (c.img ? `<img src="${c.img}" alt="">` : "") + `<b>${kind === "att" ? AR_SYM[c.val] : (c.val === "" ? "·" : c.val === "0" ? "–" : esc(c.val))}</b><i>${c.day}</i></div>`).join("") + `</div>`;
+  box.innerHTML = `<div class="arBox"><div class="arHead"><b>📖 Read from the sheet</b>
+      <span class="muted">${AR.pages} page${AR.pages === 1 ? "" : "s"} read on this computer. ✓ = present, ✗ = absent, ½ = half day; numbers on the OT sheet = OT hours.
+      <b>Orange</b> marks were hard to read — check them against the picture. Click any mark to change it. Pick the staff for each row once; it is remembered.</span></div>
+    ${AR.note ? `<p class="warn">${esc(AR.note)}</p>` : ""}
+    ${AR.rows.map(row => { const t = arTotals(row);
+      return `<div class="arRow"><div class="arTop"><span class="arNo">${row.no}</span><img class="arName" src="${row.nameImg}" alt="name on sheet">
+        <select data-map="${row.key}"><option value="">— choose staff —</option>${staff.map(s => `<option value="${esc(s.id)}"${s.id === row.staff ? " selected" : ""}>${esc(s.id)} · ${esc(s.name)}</option>`).join("")}</select>
+        <span class="arTot">${row.att ? `✓ <b>${t.T}</b> &nbsp;½ <b>${t.H}</b> &nbsp;✗ <b>${t.X}</b> &nbsp;→ Days Worked <b>${t.days}</b>` : "no attendance row"} &nbsp;|&nbsp; OT <b>${row.ot ? t.ot : "-"}</b> hrs</span>
+        ${t.unsure ? `<span class="arWarn">${t.unsure} to check</span>` : ""}
+        ${t.otOnAbsent.length ? `<span class="arWarn">OT on absent day: ${t.otOnAbsent.join(", ")}</span>` : ""}
+        ${row.staff && taken[row.staff] > 1 ? `<span class="arWarn">same staff picked twice</span>` : ""}
+        ${!row.staff ? `<span class="arWarn">choose staff</span>` : ""}</div>
+        ${strip(row, row.att, "att")}${strip(row, row.ot, "ot")}</div>`; }).join("")}</div>`;
+  box.querySelectorAll("select[data-map]").forEach(sel => sel.onchange = () => {
+    const row = AR.rows.find(r => r.key === sel.dataset.map); row.staff = sel.value;
+    db.attMap = db.attMap || {}; if (sel.value) db.attMap[row.key] = sel.value; else delete db.attMap[row.key];
+    save(); paintRead(); fillFromRead();
+  });
+  box.querySelectorAll(".arC[data-k]").forEach(el => el.onclick = async () => {
+    const row = AR.rows.find(r => r.key === el.dataset.k), part = el.dataset.t === "att" ? row.att : row.ot, c = part.cells[+el.dataset.j];
+    if (el.dataset.t === "att") c.val = { T: "X", X: "H", H: "", "": "T" }[c.val];
+    else {
+      const v = await ask1(`OT hours on day ${c.day}`, "Key in the number written on the sheet (leave empty if none).", { ok: "Use this", input: c.val, inputType: "number" });
+      if (v === null) return;
+      if (v !== "" && !(+v >= 0)) return toast("OT hours must be a number, 0 or more.", "err");
+      c.val = v === "" ? "" : String(+v);
+      // remember this handwriting for next time (single digits only)
+      if (c.v && /^\d$/.test(c.val)) { db.ocrDigits = [...(db.ocrDigits || []), { lab: c.val, ar: c.ar, v: c.v }].slice(-150); save(); }
+    }
+    c.sure = true; paintRead(); fillFromRead();
+  });
+}
+
 // ---------------- Key In: Manual Key / Attach Attend File
 function setKeyMode(m) {
   $("eManual").hidden = m !== "manual"; $("eAttend").hidden = m !== "attend";
@@ -1330,8 +1707,8 @@ $("kmManual").onclick = () => setKeyMode("manual");
 $("kmAttend").onclick = () => setKeyMode("attend");
 setKeyMode("manual");
 
-// Attach Attend File: printed / hand-written attendance sheet (photo, scan or PDF). It cannot be read automatically,
-// so it is shown beside a key-in grid of all staff. Only rows with Days Worked filled in are saved.
+// Attach Attend File: printed / hand-written attendance sheet (photo, scan or PDF). It is read automatically on this computer
+// (AttRead) and the key-in grid is filled from it; the sheet is also shown so every figure can be checked. Only rows with Days Worked are saved.
 let att = null;   // { files: [{name, url, pdf}], zoom }
 const AF = ["days", "sick", "abs", "half", "ot", "allow", "med", "adv"];
 $("attFile").onchange = ev => {
@@ -1340,7 +1717,7 @@ $("attFile").onchange = ev => {
   if (bad) return toast(`${bad.name} is not a photo or PDF of the attendance sheet.`, "err");
   if (att) att.files.forEach(f => URL.revokeObjectURL(f.url));
   att = { files: fs.map(f => ({ name: f.name, url: URL.createObjectURL(f), pdf: f.type === "application/pdf" || /\.pdf$/i.test(f.name) })), zoom: 1 };
-  renderAttend(); toast(`${fs.length} page${fs.length > 1 ? "s" : ""} attached. Key in days and OT for each staff.`, "info");
+  renderAttend(); readSheets(fs);
 };
 function attRowEntry(tr) {
   const st = db.staff.find(s => s.id === tr.dataset.id);
@@ -1366,7 +1743,7 @@ function renderAttend() {
   const staff = db.staff.filter(s => isActive(s) || db.entries[s.id]);
   const pages = att.files.map(f => f.pdf ? `<iframe src="${f.url}" title="${esc(f.name)}"></iframe>` : `<img src="${f.url}" alt="${esc(f.name)}" style="width:${att.zoom * 100}%">`).join("");
   const cell = (k, v, w = 64) => `<td><input type="number" min="0" step="${k === "ot" || k === "days" || k === "sick" || k === "abs" || k === "half" ? "0.5" : "0.01"}" data-f="${k}" value="${v}" style="width:${w}px"></td>`;
-  $("attOut").innerHTML = `<div class="attWrap">
+  $("attOut").innerHTML = `<div id="attRead"></div><div class="attWrap">
     <div class="attSheet"><div class="btns" style="margin:0 0 8px">
         <b style="align-self:center">${esc(att.files.map(f => f.name).join(", "))}</b>
         <button class="btn sm alt" data-z="-">－ Zoom out</button><button class="btn sm alt" data-z="+">＋ Zoom in</button></div>
@@ -1397,8 +1774,8 @@ function renderAttend() {
       (nx || $("attSave")).focus();
     });
   });
-  attPaint();
-  $("attCancel").onclick = () => { att.files.forEach(f => URL.revokeObjectURL(f.url)); att = null; renderAttend(); toast("Attendance sheet closed.", "info"); };
+  attPaint(); paintRead(); fillFromRead();
+  $("attCancel").onclick = () => { att.files.forEach(f => URL.revokeObjectURL(f.url)); att = null; AR.rows = []; AR.note = ""; renderAttend(); toast("Attendance sheet closed.", "info"); };
   $("attSave").onclick = saveAttend;
 }
 async function saveAttend() {
