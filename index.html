@@ -652,6 +652,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   .attPages iframe { width: 100%; height: 76vh; border: 0; }
   #attTable tr.off td { opacity: .55; }
   #attTable input { padding: 4px 6px; }
+  .arNameT { font-size: 14px; min-width: 120px; }
+  .arAuto { background: #e7f0ff; color: #1d4f9a; border-radius: 6px; padding: 2px 8px; font-size: 12px; }
+  .arC em { display: block; font-style: normal; font-size: 11px; color: #666; height: 14px; overflow: hidden; }
   /* Attach Attend File: read-from-sheet panel */
   .arBox { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0 16px; background: var(--card); }
   .arHead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; margin-bottom: 8px; }
@@ -929,7 +932,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     </div>
     <div id="eAttend" hidden>
       <p class="muted">Attach the printed / hand-written attendance &amp; OT sheet (photo or scan: JPG, PNG, HEIC or PDF — you can pick several pages).
-        The marks are read automatically (attendance sheet: Y present, 0 absent, 1/2 half day; OT sheet: the number = OT hours) and filled in below — check them against the sheet, fix anything, then save. Salary is calculated as you type.</p>
+        The marks are read automatically (attendance sheet: AT present, AB or ABS absent, 1/2 half day; OT sheet: the number = OT hours) and filled in below — check them against the sheet, fix anything, then save. Salary is calculated as you type.</p>
       <div class="btns">
         <label class="btn km" style="cursor:pointer">📎 Choose attendance sheet<input id="attFile" type="file" accept="image/*,.pdf,application/pdf" multiple hidden></label>
       </div>
@@ -1115,7 +1118,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <script>window.PRELOAD = {"settings": {"company": "Contract worker", "month": "Nov 2026", "workDays": 26, "hoursDay": 8, "otX": 1.5, "ceiling": 6000, "epfThreshold": 5000, "epf": [["Below 60 (11%)", 11.0, 13.0, 12.0], ["60 & above", 0.0, 4.0, 4.0], ["Foreign worker (2%)", 2.0, 2.0, 2.0], ["Not contributing", 0.0, 0.0, 0.0]], "socso": [["Cat 1 (below 60)", 0.5, 1.75], ["Cat 2 (60 & above)", 0.0, 1.25], ["Foreign worker (1.25%)", 1.25, 0.0], ["Not contributing", 0.0, 0.0]], "eis": [["Yes", 0.2, 0.2], ["No", 0.0, 0.0]], "l24": [["Yes", 0.75], ["No", 0.0]]}, "staff": [], "entries": {}};</script>
 <script>
 const KEY = "hr-payroll-v2";
-const APP_VERSION = "Version 3.1 — 3 Dec 2026";
+const APP_VERSION = "Version 3.2 — 4 Dec 2026";
 const DEFAULTS = {
   company: "Your Company", month: "October 2026",
   workDays: 26, hoursDay: 8, otX: 1.5, ceiling: 6000, epfThreshold: 5000,
@@ -1344,7 +1347,7 @@ $("eSave").onclick = () => {
 $("eClear").onclick = () => { $("eStaff").value = ""; fillForm(); toast("Form cleared.", "info"); };
 
 // ---------------- AttRead: reads the printed attendance / OT sheets offline (nothing leaves the computer)
-// Photo or scanned PDF -> grid of date cells -> attendance cell: Y present / 0 absent / 1/2 half day / blank, OT cell: number / dash / blank.
+// Photo or scanned PDF -> grid of date cells -> attendance cell: AT present / AB or ABS absent / 1/2 half day / blank, OT cell: number / dash / blank.
 // Handwritten digits are matched against samples of the sheet's own handwriting, plus any the user has corrected.
 const AttRead = (() => {
   const W = 2400;   // working width in pixels
@@ -1527,14 +1530,14 @@ const AttRead = (() => {
     }
     return fontT;
   }
-  // attendance marks drawn from fonts: Y, 0 and the half-day forms
+  // attendance marks drawn from fonts: AT, AB, ABS and the half-day forms
   let markT = null;
   function markTemplates() {
     if (markT) return markT;
     markT = [];
     const c = document.createElement("canvas"); c.width = 120; c.height = 80;
     const x = c.getContext("2d", { willReadFrequently: true });
-    for (const f of ["Bradley Hand", "Chalkboard", "Noteworthy", "Marker Felt", "Comic Sans MS", "Arial"]) for (const [t, lab] of [["Y", "T"], ["0", "X"], ["\u00bd", "H"], ["1/2", "H"]]) {
+    for (const f of ["Bradley Hand", "Chalkboard", "Noteworthy", "Marker Felt", "Comic Sans MS", "Arial"]) for (const [t, lab] of [["AT", "T"], ["AB", "X"], ["ABS", "X"], ["\u00bd", "H"], ["1/2", "H"]]) {
       x.fillStyle = "#fff"; x.fillRect(0, 0, 120, 80); x.fillStyle = "#000"; x.font = `56px "${f}", sans-serif`;
       x.textBaseline = "middle"; x.textAlign = "center"; x.fillText(t, 60, 42);
       const px = x.getImageData(0, 0, 120, 80).data, pts = [];
@@ -1553,63 +1556,39 @@ const AttRead = (() => {
     return { val: best.lab, sure: best.s >= 0.75 && (!other || best.s - other.s >= 0.05), v, ar: a };
   }
 
-  // share of a mark's box that is closed-in paper (the hole of a "0")
-  function holeShare(pts) {
+  // closed loops in a mark (A has one, B has two, 0 has one): count of closed-in paper areas and their share of the box
+  function holes(pts) {
     let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
     for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const w = x1 - x0 + 5, h = y1 - y0 + 5, ink = new Uint8Array(w * h);
-    for (const [x, y] of pts) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {   // thicken by 1px: closes hairline gaps
-      ink[(y - y0 + 2 + dy) * w + (x - x0 + 2 + dx)] = 1;
-    }
-    const out = new Uint8Array(w * h), st = [];
-    for (let i = 0; i < w; i++) for (const j of [i, (h - 1) * w + i]) if (!ink[j] && !out[j]) { out[j] = 1; st.push(j); }
-    for (let k = 0; k < h; k++) for (const j of [k * w, k * w + w - 1]) if (!ink[j] && !out[j]) { out[j] = 1; st.push(j); }
-    while (st.length) {
-      const i = st.pop(), x = i % w, y = (i / w) | 0;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
-        const j = yy * w + xx; if (!ink[j] && !out[j]) { out[j] = 1; st.push(j); }
-      }
-    }
-    let hole = 0; for (let i = 0; i < w * h; i++) if (!ink[i] && !out[i]) hole++;
-    return hole / ((x1 - x0 + 1) * (y1 - y0 + 1));
+    for (const [x, y] of pts) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) ink[(y - y0 + 2 + dy) * w + (x - x0 + 2 + dx)] = 1;   // thicken: closes hairline gaps
+    const lab = new Int32Array(w * h).fill(-1);
+    const fill = (start, id) => { const st = [start]; lab[start] = id; let n = 0; while (st.length) { const i = st.pop(); n++; const x = i % w, y = (i / w) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx; if (!ink[j] && lab[j] < 0) { lab[j] = id; st.push(j); } } } return n; };
+    fill(0, 0);                                   // the paper outside the mark (corner is never ink: 2px margin)
+    let count = 0, area = 0;
+    for (let i = 0; i < w * h; i++) if (!ink[i] && lab[i] < 0) { const n = fill(i, 1 + count); if (n >= 4) { count++; area += n; } }
+    return { count, share: area / ((x1 - x0 + 1) * (y1 - y0 + 1)) };
   }
-  // --- attendance cell -> "T" present (Y), "X" absent (0), "H" half day (1/2), "" blank
+  // --- attendance cell -> "T" present (AT), "X" absent (AB / ABS), "H" half day (1/2 or ½), "" blank
   function attCell(f, learned) {
     if (f.blank) return { val: "", sure: true };
-    const v = vec(f.allPts), a = ar(f.allPts);
+    const v = vec(f.allPts), a = ar(f.allPts), dot = (p, q) => p.reduce((s, x, i) => s + x * q[i], 0);
     // marks this writer's sheets were corrected to before: a close match wins
     if (learned && learned.length) {
-      const dot = (p, q) => p.reduce((s, x, i) => s + x * q[i], 0);
       const sc = learned.map(t => ({ lab: t.lab, s: dot(v, t.v) - 0.3 * Math.abs(Math.log(a / t.ar)) })).sort((p, q) => q.s - p.s);
       const other = sc.find(t => t.lab !== sc[0].lab);
       if (sc[0].s >= 0.82 && (!other || sc[0].s - other.s >= 0.04)) return { val: sc[0].lab, sure: true, v, ar: a };
     }
-    // 1/2 (or ½): several pieces side by side - "1", "/", "2"; a Y or a 0 is one stroke
-    const pieces = f.all.filter(k => k.size >= Math.max(12, f.all[0].size * 0.1)).sort((p, q) => p.x0 - q.x0);
-    if (pieces.length >= 3) return { val: "H", sure: true, v, ar: a };
-    if (pieces.length === 2) {
-      const [l, r] = pieces, apart = l.x1 <= r.x0 + 3;                      // next to each other, not one above the other
-      const oneThin = Math.min(l.w / l.h, r.w / r.h) <= 0.5;                // the "1"
-      if (apart && oneThin) return { val: "H", sure: r.size >= l.size * 0.4 && l.size >= r.size * 0.25, v, ar: a };
-    }
-    if (f.bw >= f.bh * 1.3 && f.comps.length === 1) return { val: "H", sure: false, v, ar: a };   // "1/2" written joined up
-    // 0: a closed loop (usually taller than wide)
-    const hole = holeShare(f.pts);
-    if (hole >= 0.1) return { val: "X", sure: hole >= 0.18 && f.bw <= f.bh * 0.95, v, ar: a };
-    // a joined-up 1/2 or ½: closer to the half-day shapes than to a Y
-    {
-      const dot = (p, q) => p.reduce((s, x, i) => s + x * q[i], 0);
-      const sc = markTemplates().map(t => ({ lab: t.lab, s: dot(v, t.v) - 0.3 * Math.abs(Math.log(a / t.ar)) })).sort((p, q) => q.s - p.s);
-      const bestH = sc.find(t => t.lab === "H"), other = Math.max(sc.find(t => t.lab === "T").s, sc.find(t => t.lab === "X").s);
-      if (bestH.s > other + 0.03) return { val: "H", sure: bestH.s > other + 0.1, v, ar: a };
-    }
-    // an open "0": ink round the sides, empty middle
-    const z = f.z;
-    if (z[4] <= 6 && z[3] >= 8 && z[5] >= 8 && z[1] + z[7] >= 12) return { val: "X", sure: false, v, ar: a };
-    // Y: two arms at the top, one stem at the bottom middle
-    const yShape = z[0] >= 6 && z[2] >= 6 && z[7] >= z[6] && z[7] >= z[8];
-    return { val: "T", sure: yShape, v, ar: a };
+    // closest printed shape
+    const sc = markTemplates().map(t => ({ lab: t.lab, s: dot(v, t.v) - 0.3 * Math.abs(Math.log(a / t.ar)) })).sort((p, q) => q.s - p.s);
+    const top = sc[0], second = sc.find(t => t.lab !== top.lab), margin = top.s - (second ? second.s : 0);
+    // loops: AT has 1 (the A), AB / ABS have 3 (A + the two of B), 1/2 has none
+    const h = holes(f.allPts).count;
+    if (h >= 2) return { val: "X", sure: h >= 3 || top.lab === "X", v, ar: a };
+    if (h === 1) return { val: top.lab === "X" ? "X" : "T", sure: top.lab !== "H" && margin >= 0.04, v, ar: a };
+    // no loop: a 1/2, or letters written open
+    return { val: top.lab, sure: top.lab === "H" && margin >= 0.06, v, ar: a };
   }
   // --- OT cell -> hours as text ("" blank, "0" for a dash)
   function otCell(f, learned) {
@@ -1662,19 +1641,314 @@ const AttRead = (() => {
   return { pdfPhotos, loadImg, readPage };
 })();
 
+// ---------------- PdfText: typed (computer-made) PDF sheets, read offline
+// ---------------- PdfText: reads the text of a typed (computer-made) PDF, with positions — no PDF library needed
+// Handles the common cases: Flate / ASCII85 / ASCIIHex streams, object streams, standard fonts and ToUnicode maps.
+const PdfText = (() => {
+  const lat = new TextDecoder("latin1");
+  async function inflate(bytes) {
+    for (const fmt of ["deflate", "deflate-raw"]) {
+      try {
+        const ds = new DecompressionStream(fmt), w = ds.writable.getWriter();
+        w.write(bytes).catch(() => {}); w.close().catch(() => {});
+        const out = [], r = ds.readable.getReader();
+        try { for (;;) { const { done, value } = await r.read(); if (done) break; out.push(value); } } catch (e) { if (!out.length) throw e; }   // keep what was decoded
+        const n = out.reduce((s, a) => s + a.length, 0), res = new Uint8Array(n); let o = 0; out.forEach(a => { res.set(a, o); o += a.length; });
+        return res;
+      } catch (e) { /* try the next format */ }
+    }
+    throw new Error("cannot inflate");
+  }
+  function a85(bytes) {
+    const s = lat.decode(bytes).replace(/\s+/g, ""), end = s.indexOf("~>"), t = (end >= 0 ? s.slice(0, end) : s).replace(/^<~/, "");
+    const out = []; let i = 0;
+    while (i < t.length) {
+      if (t[i] === "z") { out.push(0, 0, 0, 0); i++; continue; }
+      const ch = t.slice(i, i + 5); i += 5;
+      const pad = 5 - ch.length, c = (ch + "uuuu").slice(0, 5);
+      let v = 0; for (const k of c) v = v * 85 + (k.charCodeAt(0) - 33);
+      const b = [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+      out.push(...b.slice(0, 4 - pad));
+    }
+    return new Uint8Array(out);
+  }
+  function ahx(bytes) {
+    const s = lat.decode(bytes).replace(/[^0-9a-fA-F]/g, ""), out = new Uint8Array(Math.ceil(s.length / 2));
+    for (let i = 0; i < out.length; i++) out[i] = parseInt((s.substr(i * 2, 2) + "0").slice(0, 2), 16);
+    return out;
+  }
+
+  // --- tiny PDF object parser
+  function parser(s, pos = 0) {
+    const ws = c => c === " " || c === "\n" || c === "\r" || c === "\t" || c === "\f" || c === "\0";
+    const delim = c => "()<>[]{}/%".includes(c);
+    function skip() { for (;;) { while (pos < s.length && ws(s[pos])) pos++; if (s[pos] === "%") { while (pos < s.length && s[pos] !== "\n" && s[pos] !== "\r") pos++; } else return; } }
+    function token() {
+      skip(); const c = s[pos];
+      if (c === undefined) return null;
+      if (c === "<" && s[pos + 1] === "<") { pos += 2; return { t: "<<" }; }
+      if (c === ">" && s[pos + 1] === ">") { pos += 2; return { t: ">>" }; }
+      if (c === "[" || c === "]" || c === "{" || c === "}") { pos++; return { t: c }; }
+      if (c === "/") { let e = pos + 1; while (e < s.length && !ws(s[e]) && !delim(s[e])) e++; const n = s.slice(pos + 1, e).replace(/#([0-9a-fA-F]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16))); pos = e; return { t: "name", v: n }; }
+      if (c === "(") {
+        let depth = 1, out = ""; pos++;
+        while (pos < s.length && depth) {
+          const ch = s[pos++];
+          if (ch === "\\") {
+            const n = s[pos++];
+            if (n === "n") out += "\n"; else if (n === "r") out += "\r"; else if (n === "t") out += "\t"; else if (n === "b") out += "\b"; else if (n === "f") out += "\f";
+            else if (n >= "0" && n <= "7") { let o = n; while (o.length < 3 && s[pos] >= "0" && s[pos] <= "7") o += s[pos++]; out += String.fromCharCode(parseInt(o, 8) & 255); }
+            else if (n === "\r") { if (s[pos] === "\n") pos++; } else if (n === "\n") { } else out += n;
+          } else if (ch === "(") { depth++; out += ch; } else if (ch === ")") { if (--depth) out += ch; } else out += ch;
+        }
+        return { t: "str", v: out };
+      }
+      if (c === "<") { const e = s.indexOf(">", pos); const h = s.slice(pos + 1, e).replace(/\s/g, ""); pos = e + 1; let o = ""; for (let i = 0; i < h.length; i += 2) o += String.fromCharCode(parseInt((h.substr(i, 2) + "0").slice(0, 2), 16)); return { t: "str", v: o, hex: true }; }
+      let e = pos; while (e < s.length && !ws(s[e]) && !delim(s[e])) e++;
+      const w = s.slice(pos, e || pos + 1); pos = e > pos ? e : pos + 1;
+      if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)) return { t: "num", v: parseFloat(w) };
+      return { t: "kw", v: w };
+    }
+    function value(tk) {
+      tk = tk || token(); if (!tk) return null;
+      if (tk.t === "<<") { const d = {}; for (;;) { const k = token(); if (!k || k.t === ">>") return d; d[k.v] = value(); } }
+      if (tk.t === "[") { const a = []; for (;;) { const save = pos, k = token(); if (!k || k.t === "]") return a; pos = save; a.push(value()); } }
+      if (tk.t === "num") {   // maybe "n g R"
+        const save = pos, t2 = token(), t3 = t2 && t2.t === "num" ? token() : null;
+        if (t3 && t3.t === "kw" && t3.v === "R") return { ref: tk.v };
+        pos = save; return tk.v;
+      }
+      if (tk.t === "name") return { name: tk.v };
+      if (tk.t === "str") return { str: tk.v, hex: tk.hex };
+      if (tk.t === "kw") return tk.v === "true" ? true : tk.v === "false" ? false : tk.v === "null" ? null : { kw: tk.v };
+      return null;
+    }
+    return { token, value, get pos() { return pos; }, set pos(p) { pos = p; } };
+  }
+
+  async function open(buf) {
+    const bytes = new Uint8Array(buf), s = lat.decode(bytes), objs = {};
+    const re = /(\d+)\s+(\d+)\s+obj\b/g; let m;
+    while ((m = re.exec(s))) {
+      const p = parser(s, re.lastIndex), v = p.value();
+      const o = { v, at: p.pos };
+      const save = p.pos, t = p.token();
+      if (t && t.t === "kw" && t.v === "stream") {
+        let st = p.pos; if (s[st] === "\r") st++; if (s[st] === "\n") st++;
+        let len = v && typeof v.Length === "number" ? v.Length : -1;
+        let end = len >= 0 && /^\s*endstream/.test(s.slice(st + len, st + len + 20)) ? st + len : s.indexOf("endstream", st);
+        let e = end; if (len < 0) while (e > st && (bytes[e - 1] === 10 || bytes[e - 1] === 13)) e--;
+        o.raw = bytes.subarray(st, e);
+        re.lastIndex = end;
+      } else p.pos = save;
+      objs[+m[1]] = o;
+    }
+    const get = x => x && x.ref !== undefined ? (objs[x.ref] ? objs[x.ref].v : null) : x;
+    async function data(o) {
+      if (!o || !o.raw) return new Uint8Array(0);
+      if (o.dec) return o.dec;
+      let d = o.raw, f = get(o.v.Filter); f = f ? (Array.isArray(f) ? f : [f]) : [];
+      for (const x of f) {
+        const n = x.name;
+        if (n === "FlateDecode" || n === "Fl") d = await inflate(d);
+        else if (n === "ASCII85Decode" || n === "A85") d = a85(d);
+        else if (n === "ASCIIHexDecode" || n === "AHx") d = ahx(d);
+        else throw new Error("unsupported filter " + n);
+      }
+      return (o.dec = d);
+    }
+    // objects packed inside object streams
+    for (const k of Object.keys(objs)) {
+      const o = objs[k];
+      if (!o.v || !o.v.Type || o.v.Type.name !== "ObjStm") continue;
+      try {
+        const t = lat.decode(await data(o)), p = parser(t), n = o.v.N, first = o.v.First, heads = [];
+        for (let i = 0; i < n; i++) heads.push([p.value(), p.value()]);
+        for (const [num, off] of heads) if (!objs[num]) { const q = parser(t, first + off); objs[num] = { v: q.value() }; }
+      } catch (e) { /* skip a broken object stream */ }
+    }
+    return { objs, get, data };
+  }
+
+  // ToUnicode CMap: code -> text
+  function cmap(t) {
+    const map = {}; let bytes = 1;
+    const hex = h => h.replace(/[<>\s]/g, "");
+    const u = h => { let r = ""; for (let i = 0; i < h.length; i += 4) r += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return r; };
+    for (const m of t.matchAll(/begincodespacerange([\s\S]*?)endcodespacerange/g)) { const h = /<([0-9a-fA-F]+)>/.exec(m[1]); if (h) bytes = h[1].length / 2; }
+    for (const m of t.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
+      for (const x of m[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) map[parseInt(x[1], 16)] = u(x[2]);
+    for (const m of t.matchAll(/beginbfrange([\s\S]*?)endbfrange/g))
+      for (const x of m[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(\[[^\]]*\]|<[0-9a-fA-F]+>)/g)) {
+        const a = parseInt(x[1], 16), b = parseInt(x[2], 16);
+        if (x[3][0] === "[") { const list = [...x[3].matchAll(/<([0-9a-fA-F]+)>/g)].map(y => u(y[1])); for (let c = a; c <= b; c++) map[c] = list[c - a] || ""; }
+        else { const base = hex(x[3]), start = parseInt(base, 16); for (let c = a; c <= b; c++) map[c] = u((start + c - a).toString(16).padStart(base.length, "0")); }
+      }
+    return { map, bytes };
+  }
+  const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+
+  // all pages -> [{ items: [{ s, x, y, w, size }] }] in reading order of the page tree
+  async function read(buf) {
+    const D = await open(buf), { objs, get, data } = D;
+    const pages = [];
+    const root = Object.values(objs).find(o => o.v && o.v.Type && o.v.Type.name === "Catalog");
+    function walk(node, res) {
+      if (!node) return;
+      const r = node.Resources ? get(node.Resources) : res;
+      if (node.Type && node.Type.name === "Pages" || node.Kids) (get(node.Kids) || []).forEach(k => walk(get(k), r));
+      else pages.push({ node, res: r });
+    }
+    if (root) walk(get(root.v.Pages), null);
+    else Object.values(objs).filter(o => o.v && o.v.Type && o.v.Type.name === "Page").forEach(o => pages.push({ node: o.v, res: get(o.v.Resources) }));
+    const out = [];
+    for (const { node, res } of pages) {
+      const fontsD = get(res && get(res.Font)) || {}, fonts = {};
+      for (const [k, ref] of Object.entries(fontsD)) {
+        const f = get(ref) || {}, info = { two: false, map: null, widths: null, first: 0 };
+        if (f.Subtype && f.Subtype.name === "Type0") info.two = true;
+        if (f.ToUnicode) { try { const c = cmap(lat.decode(await data(objs[f.ToUnicode.ref]))); info.map = c.map; info.two = c.bytes === 2; } catch (e) {} }
+        const w = get(f.Widths); if (Array.isArray(w)) { info.widths = w.map(get); info.first = get(f.FirstChar) || 0; }
+        fonts[k] = info;
+      }
+      let cs = get(node.Contents); cs = Array.isArray(cs) ? cs : [node.Contents];
+      let text = "";
+      for (const c of cs) { const o = c && c.ref !== undefined ? objs[c.ref] : null; if (o) text += lat.decode(await data(o)) + "\n"; }
+      out.push({ items: content(text, fonts) });
+    }
+    return out;
+  }
+  // run a page's drawing commands, keeping only the text and where it lands
+  function content(t, fonts) {
+    const p = parser(t), items = [], stack = [];
+    let ctm = [1, 0, 0, 1, 0, 0], tm = [1, 0, 0, 1, 0, 0], tlm = tm, font = null, size = 10, lead = 0, args = [];
+    const decode = str => {
+      const f = fonts[font] || {}; let r = "", w = 0;
+      if (f.two) for (let i = 0; i + 1 < str.length; i += 2) { const c = (str.charCodeAt(i) << 8) | str.charCodeAt(i + 1); r += f.map && f.map[c] !== undefined ? f.map[c] : ""; w += 500; }
+      else for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i); r += f.map && f.map[c] !== undefined ? f.map[c] : String.fromCharCode(c);
+        w += f.widths && f.widths[c - f.first] ? f.widths[c - f.first] : 556;
+      }
+      return { r, w: w / 1000 };
+    };
+    const show = list => {
+      let s = "", w = 0;
+      for (const x of list) if (typeof x === "number") w -= x / 1000; else { const d = decode(x.str); s += d.r; w += d.w; }
+      const m = mul(tm, ctm), sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+      if (s.trim()) items.push({ s, x: m[4], y: m[5], w: w * size * sc, size: size * sc });
+      tm = mul([1, 0, 0, 1, w * size, 0], tm);
+    };
+    for (;;) {
+      const tk = p.token(); if (!tk) break;
+      if (tk.t !== "kw") { p.pos -= 0; args.push(p.value(tk)); continue; }
+      const op = tk.v, a = args; args = [];
+      switch (op) {
+        case "q": stack.push(ctm); break;
+        case "Q": ctm = stack.pop() || ctm; break;
+        case "cm": ctm = mul(a.slice(0, 6), ctm); break;
+        case "BT": tm = tlm = [1, 0, 0, 1, 0, 0]; break;
+        case "Tf": font = a[0] && a[0].name; size = a[1] || size; break;
+        case "TL": lead = a[0] || 0; break;
+        case "Td": tm = tlm = mul([1, 0, 0, 1, a[0], a[1]], tlm); break;
+        case "TD": lead = -a[1]; tm = tlm = mul([1, 0, 0, 1, a[0], a[1]], tlm); break;
+        case "Tm": tm = tlm = a.slice(0, 6); break;
+        case "T*": tm = tlm = mul([1, 0, 0, 1, 0, -lead], tlm); break;
+        case "Tj": if (a[0] && a[0].str !== undefined) show([a[0]]); break;
+        case "TJ": if (Array.isArray(a[0])) show(a[0]); break;
+        case "'": tm = tlm = mul([1, 0, 0, 1, 0, -lead], tlm); if (a[0]) show([a[0]]); break;
+        case "\"": tm = tlm = mul([1, 0, 0, 1, 0, -lead], tlm); if (a[2]) show([a[2]]); break;
+        case "BI": { const e = t.indexOf("EI", p.pos); p.pos = e > 0 ? e + 2 : t.length; break; }   // skip inline images
+      }
+    }
+    return items;
+  }
+
+  // --- the attendance / OT table of a typed sheet: dates down the left, one column per worker
+  // returns { kind, days, off, rows } like AttRead.readPage, or null when no such table is found
+  function table(items) {
+    if (!items.length) return null;
+    const cx = it => it.x + it.w / 2, cy = it => it.y + it.size * 0.35;
+    const dayRe = /^\s*0?([1-9]|[12]\d|3[01])\s*$/;
+    // the date column: most day numbers sharing one x
+    const nums = items.filter(it => dayRe.test(it.s));
+    let best = null;
+    for (const a of nums) {
+      const g = nums.filter(b => Math.abs(cx(b) - cx(a)) < 4);
+      const distinct = new Set(g.map(b => +dayRe.exec(b.s)[1])).size;
+      if (!best || distinct > best.n) best = { n: distinct, g };
+    }
+    if (!best || best.n < 5) return null;
+    const dateX = best.g.reduce((s, b) => s + cx(b), 0) / best.g.length;
+    const dates = best.g.map(b => ({ day: +dayRe.exec(b.s)[1], y: cy(b) })).sort((p, q) => q.y - p.y);
+    const gaps = dates.slice(1).map((d, i) => dates[i].y - d.y).filter(g => g > 1).sort((p, q) => p - q);
+    const rowGap = gaps[gaps.length >> 1] || 12;
+    const topY = dates[0].y, botY = dates[dates.length - 1].y;
+    // worker columns: text to the right of the date column, in the table's rows or just above them (the header)
+    const right = items.filter(it => cx(it) > dateX + 8 && it.w < 200 && cy(it) < topY + rowGap * 5 && cy(it) > botY - rowGap);
+    const cells = right.filter(it => dates.some(d => Math.abs(d.y - cy(it)) < rowGap * 0.45));
+    const head = right.filter(it => cy(it) > topY + rowGap * 0.45 && !/MONTH|ATTENDANCE OF|OVER ?TIME OF/i.test(it.s));
+    const xs = [...cells, ...head].map(cx).sort((p, q) => p - q), cols = [];
+    for (const x of xs) { const c = cols[cols.length - 1]; if (c && x - c.max < 25) { c.max = x; c.sum += x; c.n++; } else cols.push({ min: x, max: x, sum: x, n: 1 }); }
+    cols.forEach(c => c.x = c.sum / c.n);
+    if (!cols.length) return null;
+    const spacing = cols.length > 1 ? Math.min(...cols.slice(1).map((c, i) => c.x - cols[i].x)) : 80;
+    const near = (it, c) => Math.abs(cx(it) - c.x) < spacing * 0.5;
+    // header text per column, top line first
+    cols.forEach(c => c.name = head.filter(it => near(it, c)).sort((p, q) => cy(q) - cy(p) || p.x - q.x).map(it => it.s.trim()).join(" ").replace(/\s+/g, " ").trim());
+    const workers = cols.filter(c => c.name && !/^(TOTAL|DAY|DATE|NO\.?|REMARKS?)\b/i.test(c.name) && !/TOTAL/i.test(c.name));
+    if (!workers.length) return null;
+    const title = items.filter(it => cy(it) > topY + rowGap).map(it => it.s).join(" ");
+    const kind = /OVER\s*TIME|OVERTIME|\bO\.?T\b/i.test(title) ? "ot" : "att";
+    const maxDay = Math.max(...dates.map(d => d.day)), days = Math.max(28, maxDay);
+    const off = Array.from({ length: days }, (_, i) => !dates.some(d => d.day === i + 1));   // a day with no row: Sunday / off day
+    const val = (it) => it.map(x => x.s.trim()).join(" ").trim();
+    const attOf = t => {
+      const u = t.toUpperCase().replace(/\s+/g, "");
+      if (!u) return { val: "", sure: true };
+      if (u === "AT" || u === "P" || u === "PRESENT") return { val: "T", sure: true };
+      if (u === "AB" || u === "ABS" || u === "ABSENT" || u === "A") return { val: "X", sure: true };
+      if (u === "1/2" || u === "½" || u === "0.5" || u === "HALF" || u === "HD") return { val: "H", sure: true };
+      return { val: "", sure: false, raw: t };     // something else (MC, AL ...): shown, not counted
+    };
+    const otOf = t => {
+      const u = t.trim();
+      if (!u || /^[-–—]+$/.test(u)) return { val: u ? "0" : "", sure: true };
+      const n = parseFloat(u.replace(",", "."));
+      return isFinite(n) ? { val: String(n), sure: true } : { val: "", sure: false, raw: t };
+    };
+    const rows = workers.map((c, k) => {
+      const read = Array.from({ length: days }, (_, i) => {
+        const d = dates.find(x => x.day === i + 1);
+        if (!d) return { day: i + 1, off: true, att: { val: "", sure: true }, ot: { val: "", sure: true } };
+        const t = val(cells.filter(it => near(it, c) && Math.abs(cy(it) - d.y) < rowGap * 0.45 && it.w < spacing * 1.2).sort((p, q) => p.x - q.x));
+        return { day: i + 1, att: attOf(t), ot: otOf(t), text: t };
+      });
+      return { no: k + 1, name: c.name, used: read.some(x => x.text), cells: read, nameImg: null };
+    });
+    return { kind, days, off, rows, typed: true };
+  }
+  return { read, table };
+})();
+
 // Read-from-sheet panel: shows every mark it read (with the picture of the cell), lets the user fix any of them,
 // links each sheet row to a staff member (remembered for next month) and fills the key-in grid below.
-// Attendance marks: Y = present, 0 = absent, 1/2 = half day. OT sheet: the number written = OT hours.
+// Attendance marks: AT = present, AB / ABS = absent, 1/2 = half day. OT sheet: the number written = OT hours.
+// Typed (computer-made) PDFs are read from their text; scans and photos from the picture.
 const AR = { busy: false, rows: [], note: "", pages: [] };
-const AR_SYM = { T: "Y", X: "0", H: "½", "": "·" };
+const AR_SYM = { T: "AT", X: "AB", H: "½", "": "·" };
 async function readSheets(fs) {
   Object.assign(AR, { busy: true, rows: [], note: "", pages: [] }); paintRead();
   await new Promise(r => setTimeout(r, 30));
   const learned = { marks: db.ocrMarks || [], digits: db.ocrDigits || [] }, photos = [];
   for (const f of fs) {
     if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
-      const ph = AttRead.pdfPhotos(await f.arrayBuffer());
-      if (!ph.length) AR.note += `${f.name}: no scanned page photo inside this PDF — attach a photo (JPG/PNG) of the sheet instead. `;
+      const buf = await f.arrayBuffer();
+      // typed PDF: read the words themselves
+      let tables = [];
+      try { tables = (await PdfText.read(buf)).map(pg => PdfText.table(pg.items)); } catch (e) { tables = []; }
+      if (tables.some(Boolean)) { tables.forEach((t, i) => { if (t) AR.pages.push({ ...t, name: `${f.name} page ${i + 1}` }); }); continue; }
+      const ph = AttRead.pdfPhotos(buf);
+      if (!ph.length) AR.note += `${f.name}: no attendance table or scanned page found in this PDF — attach a photo (JPG/PNG) of the sheet instead. `;
       ph.forEach((b, i) => photos.push({ b, name: `${f.name} page ${i + 1}` }));
     } else photos.push({ b: f, name: f.name });
   }
@@ -1686,8 +1960,11 @@ async function readSheets(fs) {
     await new Promise(r => setTimeout(r, 0));
   }
   AR.busy = false;
-  buildRows(); paintRead(); fillFromRead();
-  if (AR.rows.length) toast(`Read ${AR.rows.length} worker${AR.rows.length > 1 ? "s" : ""} from the sheet. Check the orange marks, then Save to payroll.`, "info");
+  buildRows();
+  const added = addNewStaff();
+  if (added.length) renderAttend(); else { paintRead(); fillFromRead(); }
+  if (added.length) toast(`Added ${added.length} new staff from the sheet (${added.map(s => s.name).join(", ")}). Set their Basic salary / Daily Rate and OT rate in Staff Master.`, "info");
+  else if (AR.rows.length) toast(`Read ${AR.rows.length} worker${AR.rows.length > 1 ? "s" : ""} from the sheet. Check the orange marks, then Save to payroll.`, "info");
   else toast("No marks could be read from this sheet. Key in by hand.", "err");
 }
 // the n-th attendance page goes with the n-th OT page; sheet rows are matched by row number
@@ -1697,16 +1974,66 @@ function buildRows() {
   const part = (row, kind) => row ? { cells: row.cells.map(c => ({ day: c.day, off: !!c.off, img: c.img, ...(kind === "att" ? c.att : c.ot) })) } : null;
   const used = (row, kind) => row && row.cells.some(c => !c.off && (kind === "att" ? c.att : c.ot).val !== "");
   const A = AR.pages.filter(p => p.kind === "att"), O = AR.pages.filter(p => p.kind === "ot");
+  const add = (key, no, ra, ro, ua, uo) => {
+    const name = cleanName((ra && ra.name) || (ro && ro.name) || "");
+    if (name) key = "name:" + name.toUpperCase();                   // typed sheets: remembered by the worker's name
+    const old = AR.rows.find(r => r.key === key);
+    if (old) { if (ua && !old.att) old.att = part(ra, "att"); if (uo && !old.ot) old.ot = part(ro, "ot"); return; }
+    AR.rows.push({ key, no, att: ua ? part(ra, "att") : null, ot: uo ? part(ro, "ot") : null, name,
+                   nameImg: (ra && ra.nameImg) || (ro && ro.nameImg) || null, staff: keep[key] ?? (db.attMap || {})[key] ?? "" });
+  };
   for (let i = 0; i < Math.max(A.length, O.length); i++) {
-    const a = A[i], o = O[i], n = Math.max(a ? a.rows.length : 0, o ? o.rows.length : 0);
-    for (let r = 0; r < n; r++) {
-      const ra = a && a.rows[r], ro = o && o.rows[r], ua = used(ra, "att"), uo = used(ro, "ot");
-      if (!ua && !uo) continue;
-      const key = `${i + 1}-${r + 1}`;
-      AR.rows.push({ key, no: r + 1, att: ua ? part(ra, "att") : null, ot: uo ? part(ro, "ot") : null,
-                     nameImg: (ra || ro).nameImg, staff: keep[key] ?? (db.attMap || {})[key] ?? "" });
+    const a = A[i], o = O[i];
+    if (a && o && !a.typed && !o.typed) {                           // two scans of the same printed form: same row = same worker
+      for (let r = 0; r < Math.max(a.rows.length, o.rows.length); r++) {
+        const ra = a.rows[r], ro = o.rows[r], ua = used(ra, "att"), uo = used(ro, "ot");
+        if (ua || uo) add(`${i + 1}-${r + 1}`, r + 1, ra, ro, ua, uo);
+      }
+      continue;
     }
+    // otherwise each sheet's rows stand alone (typed rows with the same name are joined up); each is linked to a staff member
+    if (a) a.rows.forEach((ra, r) => { if (used(ra, "att")) add(`${i + 1}-${r + 1}`, r + 1, ra, null, true, false); });
+    if (o) o.rows.forEach((ro, r) => { if (used(ro, "ot")) add(a ? `ot-${i + 1}-${r + 1}` : `${i + 1}-${r + 1}`, r + 1, null, ro, false, true); });
   }
+  autoMatch();
+}
+// typed sheets carry the worker's name: match it to Staff Master (spelling slips like LECTHUMANA / LETCHUMANA allowed)
+function cleanName(n) { return n.replace(/^\s*\d+\s*[.)]\s*/, "").replace(/\s+/g, " ").trim(); }
+function nameWords(n) { return n.toUpperCase().replace(/\bA\/L\b|\bA\/P\b|\bBIN(TI)?\b/g, " ").replace(/[^A-Z0-9]+/g, " ").split(" ").filter(w => w.length >= 2); }
+function close(a, b) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 2) return false;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length] <= 2;
+}
+// names on the sheet that are not in Staff Master yet are added as new staff (salary is filled in later in Staff Master)
+function addNewStaff() {
+  const added = [];
+  let n = db.staff.reduce((m, s) => Math.max(m, /^\d+$/.test(s.id) ? +s.id : 0), 0);
+  for (const r of AR.rows) {
+    if (r.staff || !r.name) continue;
+    let id; do { id = String(++n).padStart(3, "0"); } while (db.staff.some(s => s.id === id));
+    const st = { id, name: r.name.toUpperCase(), group: "", desig: "", basic: 0, dailyRate: null, otRate: null, allow: null, bank: "", acc: "" };
+    db.staff.push(st); added.push(st);
+    r.staff = id; r.auto = false; r.added = true;
+    db.attMap = db.attMap || {}; db.attMap[r.key] = id;
+  }
+  if (added.length) { save(); refreshDropdowns(); renderStaff(); }
+  return added;
+}
+function autoMatch() {
+  const staff = db.staff.filter(s => isActive(s) || db.entries[s.id]);
+  const used = new Set(AR.rows.map(r => r.staff).filter(Boolean)), pairs = [];
+  AR.rows.forEach(r => { if (r.staff || !r.name) return;
+    const sw = nameWords(r.name);
+    staff.forEach(s => { if (used.has(s.id)) return; const tw = nameWords(s.name); if (!tw.length) return;
+      const hit = tw.filter(t => sw.some(w => close(t, w))).length, score = hit / tw.length + hit / Math.max(sw.length, 1) * 0.01;
+      if (hit && score >= 0.5) pairs.push({ r, s, score }); }); });
+  pairs.sort((p, q) => q.score - p.score);
+  for (const p of pairs) if (!p.r.staff && !used.has(p.s.id)) { p.r.staff = p.s.id; p.r.auto = true; used.add(p.s.id); }
 }
 function arTotals(row) {
   const n = k => row.att ? row.att.cells.filter(c => c.val === k).length : 0;
@@ -1735,37 +2062,38 @@ function learnFromRead() {
     (row.ot ? row.ot.cells : []).forEach(c => { if (c.fixed && c.v && /^\d$/.test(c.val)) { db.ocrDigits = [...(db.ocrDigits || []), { lab: c.val, ar: c.ar, v: c.v }].slice(-150); d++; } });
   }
   AR.rows.forEach(row => [row.att, row.ot].forEach(p => p && p.cells.forEach(c => c.fixed = false)));
-  if (m || d) save();
+  let k = 0; AR.rows.forEach(r => { if (r.auto && r.staff) { db.attMap = db.attMap || {}; db.attMap[r.key] = r.staff; r.auto = false; k++; } });   // keep name matches
+  if (m || d || k) save();
 }
 function paintRead() {
   const box = $("attRead"); if (!box) return;
   if (AR.busy) { box.innerHTML = `<div class="arBox"><b>📖 Reading the sheet…</b> <span class="muted">finding the table and reading each mark (nothing is sent anywhere)</span></div>`; return; }
   if (!AR.rows.length && !AR.note && !AR.pages.length) { box.innerHTML = ""; return; }
   const staff = db.staff.filter(s => isActive(s) || db.entries[s.id]);
-  const taken = {}; AR.rows.forEach(r => { if (r.staff) taken[r.staff] = (taken[r.staff] || 0) + 1; });
+  const taken = {}; AR.rows.forEach(r => { if (!r.staff) return; if (r.att) taken[r.staff + "a"] = (taken[r.staff + "a"] || 0) + 1; if (r.ot) taken[r.staff + "o"] = (taken[r.staff + "o"] || 0) + 1; });
   const strip = (row, part, kind) => !part ? "" : `<div class="arStrip"><span class="arLbl">${kind === "att" ? "Attend" : "OT"}</span>` +
     part.cells.map((c, j) => c.off ? `<div class="arC off" title="${c.day}: off day">${c.day}</div>` :
       `<div class="arC${c.sure ? "" : " unsure"}${kind === "att" && c.val === "X" ? " x" : ""}" data-k="${row.key}" data-t="${kind}" data-j="${j}" title="${c.day}: click to change">` +
-      (c.img ? `<img src="${c.img}" alt="">` : "") + `<b>${kind === "att" ? AR_SYM[c.val] : (c.val === "" ? "·" : c.val === "0" ? "–" : esc(c.val))}</b><i>${c.day}</i></div>`).join("") + `</div>`;
+      (c.img ? `<img src="${c.img}" alt="">` : c.raw ? `<em>${esc(c.raw)}</em>` : "") + `<b>${kind === "att" ? AR_SYM[c.val] : (c.val === "" ? "·" : c.val === "0" ? "–" : esc(c.val))}</b><i>${c.day}</i></div>`).join("") + `</div>`;
   box.innerHTML = `<div class="arBox"><div class="arHead"><b>📖 Read from the sheet</b>
-      <span class="muted">Read on this computer. Attendance sheet: <b>Y</b> = present, <b>0</b> = absent, <b>1/2</b> = half day. OT sheet: the number = OT hours.
+      <span class="muted">Read on this computer. Attendance sheet: <b>AT</b> = present, <b>AB</b> / <b>ABS</b> = absent, <b>1/2</b> = half day. OT sheet: the number = OT hours. Anything else (e.g. MC) is shown in orange and not counted.
       <b>Orange</b> marks were hard to read — check them against the picture. Click any mark to change it. Pick the staff for each row once; it is remembered.</span></div>
     ${AR.pages.length ? `<div class="arPages">${AR.pages.map((p, i) => `<label>${esc(p.name)}: <select data-page="${i}"><option value="att"${p.kind === "att" ? " selected" : ""}>Attendance sheet</option><option value="ot"${p.kind === "ot" ? " selected" : ""}>OT sheet</option></select></label>`).join("")}</div>` : ""}
     ${AR.note ? `<p class="warn">${esc(AR.note)}</p>` : ""}
     ${AR.rows.map(row => { const t = arTotals(row);
-      return `<div class="arRow"><div class="arTop"><span class="arNo">${row.no}</span><img class="arName" src="${row.nameImg}" alt="name on sheet">
+      return `<div class="arRow"><div class="arTop"><span class="arNo">${row.no}</span>${row.nameImg ? `<img class="arName" src="${row.nameImg}" alt="name on sheet">` : `<b class="arNameT">${esc(row.name)}</b>`}
         <select data-map="${row.key}"><option value="">— choose staff —</option>${staff.map(s => `<option value="${esc(s.id)}"${s.id === row.staff ? " selected" : ""}>${esc(s.id)} · ${esc(s.name)}</option>`).join("")}</select>
-        <span class="arTot">${row.att ? `Y <b>${t.T}</b> &nbsp;½ <b>${t.H}</b> &nbsp;0 <b>${t.X}</b> &nbsp;→ Days Worked <b>${t.days}</b>` : "no attendance row"} &nbsp;|&nbsp; OT <b>${row.ot ? t.ot : "-"}</b> hrs</span>
+        <span class="arTot">${row.att ? `AT <b>${t.T}</b> &nbsp;½ <b>${t.H}</b> &nbsp;AB <b>${t.X}</b> &nbsp;→ Days Worked <b>${t.days}</b>` : "no attendance row"} &nbsp;|&nbsp; OT <b>${row.ot ? t.ot : "-"}</b> hrs</span>
         ${t.unsure ? `<span class="arWarn">${t.unsure} to check</span>` : ""}
         ${t.otOnAbsent.length ? `<span class="arWarn">OT on absent day: ${t.otOnAbsent.join(", ")}</span>` : ""}
-        ${row.staff && taken[row.staff] > 1 ? `<span class="arWarn">same staff picked twice</span>` : ""}
-        ${!row.staff ? `<span class="arWarn">choose staff</span>` : ""}</div>
+        ${row.staff && ((row.att && taken[row.staff + "a"] > 1) || (row.ot && taken[row.staff + "o"] > 1)) ? `<span class="arWarn">same staff picked twice</span>` : ""}
+        ${!row.staff ? `<span class="arWarn">choose staff</span>` : row.added ? `<span class="arAuto">new staff added — set salary in Staff Master</span>` : row.auto ? `<span class="arAuto">matched by name — check</span>` : ""}</div>
         ${strip(row, row.att, "att")}${strip(row, row.ot, "ot")}</div>`; }).join("")}</div>`;
   box.querySelectorAll("select[data-page]").forEach(sel => sel.onchange = () => {
     AR.pages[+sel.dataset.page].kind = sel.value; buildRows(); paintRead(); fillFromRead();
   });
   box.querySelectorAll("select[data-map]").forEach(sel => sel.onchange = () => {
-    const row = AR.rows.find(r => r.key === sel.dataset.map); row.staff = sel.value;
+    const row = AR.rows.find(r => r.key === sel.dataset.map); row.staff = sel.value; row.auto = false;
     db.attMap = db.attMap || {}; if (sel.value) db.attMap[row.key] = sel.value; else delete db.attMap[row.key];
     save(); paintRead(); fillFromRead();
   });
@@ -1870,8 +2198,10 @@ async function saveAttend() {
     if (+e.days + (+e.sick) + (+e.abs) > 31) return toast(`${st.name}: Days Worked + Paid Leave + Absent Leave cannot exceed 31.`, "err");
   }
   const rep = list.filter(({ st }) => db.entries[st.id]).length;
+  const noPay = list.filter(({ st }) => !(+st.basic) && !(+st.dailyRate)).map(({ st }) => st.name);
   if (!await ask1("Save attendance to payroll?", `Days worked, OT and deductions for ${list.length} staff go into the ${db.settings.month} payroll.` +
-    (rep ? ` ${rep} of them already have an entry this month — it will be replaced.` : ""), { ok: "Save to payroll" })) return;
+    (rep ? ` ${rep} of them already have an entry this month — it will be replaced.` : "") +
+    (noPay.length ? ` ${noPay.length} have no Basic salary or Daily Rate yet (${noPay.join(", ")}) — their pay shows RM 0 until you set it in Staff Master.` : ""), { ok: "Save to payroll" })) return;
   const ids = list.map(({ st, e }) => {
     AF.forEach(k => e[k] = String(e[k])); delete e.rid; e.otRate = +st.otRate || 0;
     const rid = newRecord(st, e); db.entries[st.id] = e; return rid;

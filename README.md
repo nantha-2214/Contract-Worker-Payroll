@@ -19,7 +19,7 @@ Single-page monthly payroll app for contract workers (NP / WP workers).
 - Saved Records: **Delete data** (deletes records and staff names; must type DELETE)
 - Settings: **Dashboard colour** — 7 colours to choose from
 - New professional look (v2.5–v2.9)
-- **Reads the attendance & OT sheet automatically (v3.0, marks changed in v3.1)** — attach the scanned PDF or a photo. Attendance sheet: **Y** = present, **0** = absent, **1/2** = half day; OT sheet: the number written = OT hours. Read on your computer (nothing is uploaded) and filled into the key-in grid. Every mark is shown with its picture; unclear ones are outlined in orange and can be fixed with one click. The staff for each sheet row is remembered, and corrections teach it the handwriting.
+- **Reads the attendance & OT sheet automatically (v3.0, marks changed in v3.2)** — attach the typed PDF, a scanned PDF or a photo. Attendance sheet: **AT** = present, **AB** / **ABS** = absent, **1/2** = half day; OT sheet: the number = OT hours. Read on your computer (nothing is uploaded) and filled into the key-in grid. Typed (computer-made) PDFs are read from their text exactly; workers are matched to Staff Master by name, and names not in Staff Master yet are added as new staff (set their salary in Staff Master). Unclear marks are outlined in orange and can be fixed with one click.
 
 **Download for offline use:** https://github.com/nantha-2214/Contract-Worker-Payroll/releases/latest/download/Contract_Worker_Payroll.html
 
