@@ -941,8 +941,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div id="eManual">
     <div class="grid">
       <label>Staff Name<select id="eStaff"></select></label>
+      <label>Basic Salary (RM / month)<input id="eSalary" list="amtList" type="number" min="0" step="0.01" value="0"></label>
       <label>Days Worked<select id="eDays"></select></label>
       <label>Sick Leave (days)<select id="eSick"></select></label>
+      <label>Paid Public Holidays (days)<select id="ePh"></select></label>
       <label>Absent Leave (days, deducted)<select id="eAbs"></select></label>
       <label>Half Day Leave (no. of half days, deducted)<select id="eHalf"></select></label>
       <label>OT Hours<input id="eOt" type="number" min="0" step="0.5" value="0"></label>
@@ -1118,7 +1120,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <script>window.PRELOAD = {"settings": {"company": "Contract worker", "month": "Nov 2026", "workDays": 26, "hoursDay": 8, "otX": 1.5, "ceiling": 6000, "epfThreshold": 5000, "epf": [["Below 60 (11%)", 11.0, 13.0, 12.0], ["60 & above", 0.0, 4.0, 4.0], ["Foreign worker (2%)", 2.0, 2.0, 2.0], ["Not contributing", 0.0, 0.0, 0.0]], "socso": [["Cat 1 (below 60)", 0.5, 1.75], ["Cat 2 (60 & above)", 0.0, 1.25], ["Foreign worker (1.25%)", 1.25, 0.0], ["Not contributing", 0.0, 0.0]], "eis": [["Yes", 0.2, 0.2], ["No", 0.0, 0.0]], "l24": [["Yes", 0.75], ["No", 0.0]]}, "staff": [], "entries": {}};</script>
 <script>
 const KEY = "hr-payroll-v2";
-const APP_VERSION = "Version 3.2 — 4 Dec 2026";
+const APP_VERSION = "Version 3.3 — 4 Dec 2026";
 const DEFAULTS = {
   company: "Your Company", month: "October 2026",
   workDays: 26, hoursDay: 8, otX: 1.5, ceiling: 6000, epfThreshold: 5000,
@@ -1218,9 +1220,10 @@ function calc(st, e) {
   const s = db.settings;
   const absLv = +e.abs || 0;
   // Daily-paid worker (Basic 0 + Daily Rate): paid for days worked + paid leave, no absent deduction
-  const byDay = !(+st.basic) && +st.dailyRate > 0;
-  const basic = byDay ? r2(((+e.days || 0) + (+e.sick || 0)) * +st.dailyRate) : (+st.basic || 0);   // Absent Leave keyed in (unpaid); Paid Leave (e.sick) is not deducted
-  const absent = absLv + Math.max(0, s.workDays - (+e.days || 0) - (+e.sick || 0) - absLv);
+  const sal = salaryOf(st, e), ph = +e.ph || 0;                      // Basic salary keyed in for this month (else Staff Master); paid public holidays
+  const byDay = !sal && +st.dailyRate > 0;
+  const basic = byDay ? r2(((+e.days || 0) + (+e.sick || 0) + ph) * +st.dailyRate) : sal;   // Absent Leave keyed in (unpaid); Paid Leave (e.sick) and paid public holidays are not deducted
+  const absent = absLv + Math.max(0, s.workDays - (+e.days || 0) - (+e.sick || 0) - ph - absLv);
   const daily = +st.dailyRate || r2(basic / s.workDays);
   const absentDed = byDay ? 0 : r2(absent * daily);
   const halfDays = +e.half || 0, halfDed = r2(halfDays * daily / 2);   // Half Day Leave: each one = ½ day unpaid
@@ -1229,12 +1232,15 @@ function calc(st, e) {
   const allow = +e.allow || 0, med = +e.med || 0, adv = +e.adv || 0;
   const gross = r2(earned + otPay + allow);
   const totalDed = r2(med + adv);
-  return { byDay, basic, absent, absentDed, halfDays, halfDed, earned, otPay, allow, gross, med, adv, totalDed, net: r2(gross - totalDed) };
+  return { byDay, ph, basic, absent, absentDed, halfDays, halfDed, earned, otPay, allow, gross, med, adv, totalDed, net: r2(gross - totalDed) };
 }
+function salaryOf(st, e) { return e && e.salary !== undefined && e.salary !== "" && e.salary !== null ? +e.salary || 0 : (+st.basic || 0); }
 function defaultEntry(st) {
   const s = db.settings;
-  return { days: s.workDays, sick: 0, abs: 0, half: 0, ot: 0, allow: +st.allow || 0, med: 0, adv: 0 };
+  return { salary: +st.basic || 0, days: s.workDays, sick: 0, ph: 0, abs: 0, half: 0, ot: 0, allow: +st.allow || 0, med: 0, adv: 0 };
 }
+// the salary keyed in at Key In Payroll is also kept in Staff Master, so next month it is filled in already
+function keepSalary(st, e) { const v = +e.salary || 0; if (v > 0 && v !== +st.basic) { st.basic = v; return true; } return false; }
 // Every save creates a new record with its own Entry ID (PR-00001, PR-00002, ...). IDs are never reused.
 function newRecord(st, e) {
   db.records = db.records || []; db.seq = (db.seq || 0) + 1;
@@ -1281,7 +1287,7 @@ function refreshDropdowns() {
   $("hdrMonth").textContent = "Monthly Payroll — " + s.month;
   document.title = "HR Payroll — " + s.month;
 }
-["eDays", "eSick", "eAbs", "eHalf"].forEach(id => opts($(id), [...Array(32).keys()]));
+["eDays", "eSick", "ePh", "eAbs", "eHalf"].forEach(id => opts($(id), [...Array(32).keys()]));
 $("amtList").innerHTML = [...[...Array(41).keys()].map(i => i * 25), ...[...Array(40).keys()].map(i => 1100 + i * 100)].map(v => `<option value="${v}">`).join("");
 
 // Page switching with a Back history; Home = Key In Payroll.
@@ -1305,11 +1311,11 @@ $("pgHome").disabled = true; $("pgWhere").textContent = "Home";
 $("wDate").textContent = new Date().toLocaleDateString("en-MY", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 // ---------------- key in
-const F = ["days", "sick", "abs", "half", "ot", "allow", "med", "adv"];
+const F = ["salary", "days", "sick", "ph", "abs", "half", "ot", "allow", "med", "adv"];
 const fid = k => "e" + k[0].toUpperCase() + k.slice(1);
 function formEntry() { const e = {}; F.forEach(k => e[k] = $(fid(k)).value); return e; }
 function fillForm(e) {
-  e = e || { days: db.settings.workDays, sick: 0, abs: 0, half: 0, ot: 0, allow: 0, med: 0, adv: 0 };
+  e = e || { salary: 0, days: db.settings.workDays, sick: 0, ph: 0, abs: 0, half: 0, ot: 0, allow: 0, med: 0, adv: 0 };
   F.forEach(k => {
     const el = $(fid(k)), v = String(e[k] ?? 0);
     // keep older values (e.g. 25.5 days from v1.6) visible instead of blanking the dropdown
@@ -1327,15 +1333,16 @@ function preview() {
     ["Total Deductions", c.totalDed], ["NET SALARY", c.net]];
   $("ePreview").innerHTML = items.map(([k, v]) => `<div><span>${k}</span><b>${k === "Absent Days" ? v : rm(v)}</b></div>`).join("");
 }
-$("eStaff").onchange = () => { const st = db.staff.find(s => s.id === $("eStaff").value); fillForm(st ? (db.entries[st.id] || defaultEntry(st)) : null); };
+$("eStaff").onchange = () => { const st = db.staff.find(s => s.id === $("eStaff").value); fillForm(st ? { ...defaultEntry(st), ...(db.entries[st.id] || {}), salary: salaryOf(st, db.entries[st.id]) } : null); };
 F.forEach(k => $(fid(k)).addEventListener("input", preview));
 $("eSave").onclick = () => {
   const id = $("eStaff").value;
   if (!id) return toast("Please select a staff name.", "err");
   const e = formEntry();
-  if ((+e.days) + (+e.sick) + (+e.abs || 0) > 31) return toast("Days Worked + Paid Leave + Absent Leave cannot exceed 31.", "err");
-  if (["ot", "allow", "med", "adv"].some(k => +e[k] < 0)) return toast("OT hours and amounts cannot be negative.", "err");
+  if ((+e.days) + (+e.sick) + (+e.ph || 0) + (+e.abs || 0) > 31) return toast("Days Worked + Paid Leave + Public Holidays + Absent Leave cannot exceed 31.", "err");
+  if (["salary", "ot", "allow", "med", "adv"].some(k => +e[k] < 0)) return toast("Salary, OT hours and amounts cannot be negative.", "err");
   const st = db.staff.find(x => x.id === id);
+  if (keepSalary(st, e)) renderStaff();
   e.otRate = +st.otRate || 0;   // kept with the record so history shows the rate used
   const replaced = db.entries[id] && db.entries[id].rid;
   const rid = newRecord(st, e);
@@ -2122,7 +2129,7 @@ setKeyMode("manual");
 // Attach Attend File: printed / hand-written attendance sheet (photo, scan or PDF). It is read automatically on this computer
 // (AttRead) and the key-in grid is filled from it; the sheet is also shown so every figure can be checked. Only rows with Days Worked are saved.
 let att = null;   // { files: [{name, url, pdf}], zoom }
-const AF = ["days", "sick", "abs", "half", "ot", "allow", "med", "adv"];
+const AF = ["salary", "days", "sick", "ph", "abs", "half", "ot", "allow", "med", "adv"];
 $("attFile").onchange = ev => {
   const fs = [...ev.target.files]; ev.target.value = ""; if (!fs.length) return;
   const bad = fs.find(f => !(f.type.startsWith("image/") || f.type === "application/pdf" || /\.(pdf|jpe?g|png|heic|heif|webp)$/i.test(f.name)));
@@ -2134,7 +2141,7 @@ $("attFile").onchange = ev => {
 function attRowEntry(tr) {
   const st = db.staff.find(s => s.id === tr.dataset.id);
   const base = db.entries[st.id] || defaultEntry(st), e = { ...base };
-  AF.forEach(k => { const v = tr.querySelector(`[data-f="${k}"]`).value; e[k] = v === "" ? (k === "days" ? "" : 0) : +v; });
+  AF.forEach(k => { const v = tr.querySelector(`[data-f="${k}"]`).value; e[k] = v === "" ? (k === "days" ? "" : k === "salary" ? (+st.basic || 0) : 0) : +v; });
   return { st, e };
 }
 function attPaint() {
@@ -2154,7 +2161,7 @@ function renderAttend() {
   if (!att) { $("attOut").innerHTML = ""; return; }
   const staff = db.staff.filter(s => isActive(s) || db.entries[s.id]);
   const pages = att.files.map(f => f.pdf ? `<iframe src="${f.url}" title="${esc(f.name)}"></iframe>` : `<img src="${f.url}" alt="${esc(f.name)}" style="width:${att.zoom * 100}%">`).join("");
-  const cell = (k, v, w = 64) => `<td><input type="number" min="0" step="${k === "ot" || k === "days" || k === "sick" || k === "abs" || k === "half" ? "0.5" : "0.01"}" data-f="${k}" value="${v}" style="width:${w}px"></td>`;
+  const cell = (k, v, w = 64) => `<td><input type="number" min="0" step="${k === "ot" || k === "days" || k === "sick" || k === "ph" || k === "abs" || k === "half" ? "0.5" : "0.01"}" data-f="${k}" value="${v}" style="width:${w}px"></td>`;
   $("attOut").innerHTML = `<div id="attRead"></div><div class="attWrap">
     <div class="attSheet"><div class="btns" style="margin:0 0 8px">
         <b style="align-self:center">${esc(att.files.map(f => f.name).join(", "))}</b>
@@ -2163,14 +2170,14 @@ function renderAttend() {
     <div class="attKey">${staff.length ? "" : `<p class="warn">No staff yet. Add staff in Staff Master first.</p>`}
       <p class="muted" style="margin-top:0">Key in from the sheet. Leave <b>Days Worked</b> blank for staff not on this sheet (they are not saved).
         Press <b>Enter</b> to go down to the next staff in the same column.</p>
-      <div class="scroll"><table id="attTable"><thead><tr><th>Emp ID</th><th>Staff Name</th><th>Days Worked</th><th>Paid Leave</th><th>Absent Lv</th><th>Half Days</th><th>OT Hrs</th>
+      <div class="scroll"><table id="attTable"><thead><tr><th>Emp ID</th><th>Staff Name</th><th>Basic Salary</th><th>Days Worked</th><th>Paid Leave</th><th>Paid PH</th><th>Absent Lv</th><th>Half Days</th><th>OT Hrs</th>
         <th>Allowance</th><th>Medical</th><th>Advance</th><th>Absent</th><th>Gross</th><th>Total Ded.</th><th>NET SALARY</th></tr></thead><tbody>` +
       staff.map(st => { const e = db.entries[st.id], d = e || defaultEntry(st);
         return `<tr data-id="${esc(st.id)}"><td>${esc(st.id)}</td><td style="white-space:nowrap">${esc(st.name)}${isActive(st) ? "" : " (Resigned)"}</td>` +
-          cell("days", e ? +e.days : "") + cell("sick", +d.sick || 0) + cell("abs", +d.abs || 0) + cell("half", +d.half || 0) + cell("ot", +d.ot || 0) +
+          cell("salary", salaryOf(st, e), 90) + cell("days", e ? +e.days : "") + cell("sick", +d.sick || 0) + cell("ph", +d.ph || 0) + cell("abs", +d.abs || 0) + cell("half", +d.half || 0) + cell("ot", +d.ot || 0) +
           cell("allow", +d.allow || 0, 80) + cell("med", +d.med || 0, 80) + cell("adv", +d.adv || 0, 80) +
           `<td class="c" data-k="absent"></td><td class="n" data-k="gross"></td><td class="n" data-k="totalDed"></td><td class="n net" data-k="net"></td></tr>`; }).join("") +
-      `</tbody><tfoot><tr><td colspan="10" data-k="cnt"></td><td></td><td class="n" data-k="gross"></td><td class="n" data-k="totalDed"></td><td class="n net" data-k="net"></td></tr></tfoot></table></div>
+      `</tbody><tfoot><tr><td colspan="12" data-k="cnt"></td><td></td><td class="n" data-k="gross"></td><td class="n" data-k="totalDed"></td><td class="n net" data-k="net"></td></tr></tfoot></table></div>
       <div class="btns"><button class="btn ok" id="attSave">Save to payroll</button><button class="btn alt" id="attCancel">Close sheet</button></div></div></div>`;
   const out = $("attOut");
   out.querySelectorAll("[data-z]").forEach(b => b.onclick = () => {
@@ -2195,15 +2202,15 @@ async function saveAttend() {
   if (!list.length) return toast("Key in Days Worked for at least one staff.", "err");
   for (const { st, e } of list) {
     if (AF.some(k => +e[k] < 0)) return toast(`${st.name}: values cannot be negative.`, "err");
-    if (+e.days + (+e.sick) + (+e.abs) > 31) return toast(`${st.name}: Days Worked + Paid Leave + Absent Leave cannot exceed 31.`, "err");
+    if (+e.days + (+e.sick) + (+e.ph || 0) + (+e.abs) > 31) return toast(`${st.name}: Days Worked + Paid Leave + Public Holidays + Absent Leave cannot exceed 31.`, "err");
   }
   const rep = list.filter(({ st }) => db.entries[st.id]).length;
-  const noPay = list.filter(({ st }) => !(+st.basic) && !(+st.dailyRate)).map(({ st }) => st.name);
+  const noPay = list.filter(({ st, e }) => !salaryOf(st, e) && !(+st.dailyRate)).map(({ st }) => st.name);
   if (!await ask1("Save attendance to payroll?", `Days worked, OT and deductions for ${list.length} staff go into the ${db.settings.month} payroll.` +
     (rep ? ` ${rep} of them already have an entry this month — it will be replaced.` : "") +
     (noPay.length ? ` ${noPay.length} have no Basic salary or Daily Rate yet (${noPay.join(", ")}) — their pay shows RM 0 until you set it in Staff Master.` : ""), { ok: "Save to payroll" })) return;
   const ids = list.map(({ st, e }) => {
-    AF.forEach(k => e[k] = String(e[k])); delete e.rid; e.otRate = +st.otRate || 0;
+    AF.forEach(k => e[k] = String(e[k])); delete e.rid; e.otRate = +st.otRate || 0; keepSalary(st, e);
     const rid = newRecord(st, e); db.entries[st.id] = e; return rid;
   });
   save(); refreshDropdowns(); render(); attPaint();
@@ -2212,15 +2219,15 @@ async function saveAttend() {
 }
 
 // ---------------- list
-const COLS = [["No"], ["Emp ID"], ["Staff Name"], ["Group"], ["Basic", "basic"], ["Days"], ["Paid Leave"], ["Absent"], ["Half Days"], ["OT Hrs"],
+const COLS = [["No"], ["Emp ID"], ["Staff Name"], ["Group"], ["Basic", "basic"], ["Days"], ["Paid Leave"], ["Paid PH"], ["Absent"], ["Half Days"], ["OT Hrs"],
   ["Absent Ded.", "absentDed"], ["Half Day Ded.", "halfDed"], ["Allowance", "allow"], ["Earned Basic", "earned"], ["OT Pay", "otPay"], ["Gross", "gross"],
   ["Medical", "med"], ["Advance", "adv"],
   ["Total Ded.", "totalDed"], ["NET SALARY", "net"], ["Entry ID"]];
-const CNT = [5, 6, 7, 8, 9];          // count-like columns (no RM format)
+const CNT = [5, 6, 7, 8, 9, 10];          // count-like columns (no RM format)
 const NETC = COLS.findIndex(c => c[1] === "net");
 function tableData() {
   const rs = rows();
-  const body = rs.map(({ st, e, c }, i) => [i + 1, st.id, st.name + (isActive(st) ? "" : " (Resigned)"), st.group || "", c.basic, +e.days, +e.sick, c.absent, +e.half || 0, +e.ot || 0,
+  const body = rs.map(({ st, e, c }, i) => [i + 1, st.id, st.name + (isActive(st) ? "" : " (Resigned)"), st.group || "", c.basic, +e.days, +e.sick, c.ph, c.absent, +e.half || 0, +e.ot || 0,
     c.absentDed, c.halfDed, c.allow, c.earned, c.otPay, c.gross, c.med, c.adv,
     c.totalDed, c.net, e.rid || ""]);
   const tot = COLS.map((col, j) => (col[1] || CNT.includes(j)) ? r2(body.reduce((a, r) => a + r[j], 0)) : "");
@@ -2348,11 +2355,11 @@ function slipHTML(st, e) {
     <table class="info">
       <tr><td>Name</td><td>${esc(st.name)}</td><td>Emp ID</td><td>${esc(st.id)}</td></tr>
       <tr><td>Group</td><td>${esc(st.group || "")}${st.desig ? " / " + esc(st.desig) : ""}</td><td></td><td></td></tr>
-      <tr><td>Bank</td><td>${esc(st.bank || "-")} ${esc(st.acc || "")}</td><td>Days/Paid Leave/Absent/OT</td><td>${esc(e.days)} / ${esc(e.sick)} / ${c.absent} / ${+e.ot || 0} hrs × RM ${rm(+st.otRate || 0)}</td></tr>
+      <tr><td>Bank</td><td>${esc(st.bank || "-")} ${esc(st.acc || "")}</td><td>Days/Paid Leave/PH/Absent/OT</td><td>${esc(e.days)} / ${esc(e.sick)} / ${c.ph} / ${c.absent} / ${+e.ot || 0} hrs × RM ${rm(+st.otRate || 0)}</td></tr>
     </table>
     <div class="two">
       <table><thead><tr><th colspan="2">EARNINGS (RM)</th></tr></thead><tbody>
-        ${line(c.byDay ? `Daily Pay (${(+e.days || 0) + (+e.sick || 0)} days × RM ${rm(+st.dailyRate)})` : "Basic Salary", c.basic)}${line("Overtime Pay", c.otPay)}${line("Allowance", c.allow)}</tbody>
+        ${line(c.byDay ? `Daily Pay (${(+e.days || 0) + (+e.sick || 0) + c.ph} days × RM ${rm(+st.dailyRate)})` : "Basic Salary", c.basic)}${line("Overtime Pay", c.otPay)}${line("Allowance", c.allow)}</tbody>
         <tfoot>${line("Gross Pay", c.gross + c.absentDed + c.halfDed)}</tfoot></table>
       <table><thead><tr><th colspan="2">DEDUCTIONS (RM)</th></tr></thead><tbody>
         ${line(`Absent (${c.absent} day${c.absent === 1 ? "" : "s"})`, c.absentDed)}${c.halfDays ? line(`Half Day Leave (${c.halfDays})`, c.halfDed) : ""}${line("Medical", c.med)}${line("Advance", c.adv)}</tbody>
@@ -2402,14 +2409,14 @@ function drawSlip(doc, st, e, top) {
   doc.autoTable({ startY: top + 28, margin: { left: L, right: 210 - R }, theme: "plain", styles: info,
     columnStyles: { 0: { textColor: 90, cellWidth: 22 }, 1: { fontStyle: "bold", cellWidth: 73 }, 2: { textColor: 90, cellWidth: 32 }, 3: { fontStyle: "bold" } },
     body: [["Name", st.name, "Emp ID", st.id],
-           ["Group", (st.group || "") + (st.desig ? " / " + st.desig : ""), "Days / Paid Lv / Absent", `${e.days} / ${e.sick} / ${c.absent}`],
+           ["Group", (st.group || "") + (st.desig ? " / " + st.desig : ""), "Days / Paid Lv / PH / Absent", `${e.days} / ${e.sick} / ${c.ph} / ${c.absent}`],
            ["Bank", ((st.bank || "-") + " " + (st.acc || "")).trim(), "OT", `${+e.ot || 0} hrs × RM ${rm(+st.otRate || 0)}`]] });
   const y = doc.lastAutoTable.finalY + 2, half = (W - 6) / 2;
   const box = (x, title, lines, foot) => doc.autoTable({ startY: y, margin: { left: x, right: 210 - x - half }, tableWidth: half,
     head: [[title, "RM"]], body: lines.map(([a, b]) => [a, rm(b)]), foot: [[foot[0], rm(foot[1])]],
     styles: { fontSize: 8.5, cellPadding: 1.4 }, headStyles: { fillColor: [31, 56, 100] }, footStyles: { fillColor: [226, 239, 218], textColor: 0 },
     columnStyles: { 1: { halign: "right" } }, didParseCell: d => { if (d.column.index === 1) d.cell.styles.halign = "right"; } });
-  box(L, "EARNINGS", [[c.byDay ? `Daily Pay (${(+e.days || 0) + (+e.sick || 0)} days × RM ${rm(+st.dailyRate)})` : "Basic Salary", c.basic], ["Overtime Pay", c.otPay], ["Allowance", c.allow]], ["Gross Pay", c.gross + c.absentDed + c.halfDed]);
+  box(L, "EARNINGS", [[c.byDay ? `Daily Pay (${(+e.days || 0) + (+e.sick || 0) + c.ph} days × RM ${rm(+st.dailyRate)})` : "Basic Salary", c.basic], ["Overtime Pay", c.otPay], ["Allowance", c.allow]], ["Gross Pay", c.gross + c.absentDed + c.halfDed]);
   const y1 = doc.lastAutoTable.finalY;
   box(L + half + 6, "DEDUCTIONS", [[`Absent (${c.absent} day${c.absent === 1 ? "" : "s"})`, c.absentDed], ...(c.halfDays ? [[`Half Day Leave (${c.halfDays})`, c.halfDed]] : []), ["Medical", c.med], ["Advance", c.adv]], ["Total Deductions", c.totalDed + c.absentDed + c.halfDed]);
   const ny = Math.max(y1, doc.lastAutoTable.finalY) + 4;
@@ -2600,11 +2607,11 @@ function recordRows() {
 const when = iso => new Date(iso).toLocaleString("en-MY", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 function renderRecords() {
   const rs = recordRows();
-  $("recTable").innerHTML = `<thead><tr><th>Entry ID</th><th>Saved on</th><th>Month</th><th>Emp ID</th><th>Staff Name</th><th>Days</th><th>Paid Leave</th><th>Absent Lv</th><th>Half Days</th><th>OT Hrs</th><th>OT Rate</th><th>Gross</th><th>Deductions</th><th>Net Salary</th><th>Status</th></tr></thead><tbody>` +
+  $("recTable").innerHTML = `<thead><tr><th>Entry ID</th><th>Saved on</th><th>Month</th><th>Emp ID</th><th>Staff Name</th><th>Basic</th><th>Days</th><th>Paid Leave</th><th>Paid PH</th><th>Absent Lv</th><th>Half Days</th><th>OT Hrs</th><th>OT Rate</th><th>Gross</th><th>Deductions</th><th>Net Salary</th><th>Status</th></tr></thead><tbody>` +
     (rs.length ? rs.map(({ r, status }) => `<tr${status === "Current" ? "" : ' style="opacity:.6"'}><td><b>${esc(r.rid)}</b></td><td>${esc(when(r.at))}</td><td>${esc(r.month)}</td>
-      <td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td class="c">${esc(r.entry.days)}</td><td class="c">${esc(r.entry.sick)}</td><td class="c">${esc(+r.entry.abs || 0)}</td><td class="c">${esc(+r.entry.half || 0)}</td><td class="c">${esc(+r.entry.ot || 0)}</td><td class="n">${rm(+r.entry.otRate || 0)}</td>
+      <td>${esc(r.staffId)}</td><td>${esc(r.name)}</td><td class="n">${r.entry.salary !== undefined ? rm(+r.entry.salary || 0) : "-"}</td><td class="c">${esc(r.entry.days)}</td><td class="c">${esc(r.entry.sick)}</td><td class="c">${esc(+r.entry.ph || 0)}</td><td class="c">${esc(+r.entry.abs || 0)}</td><td class="c">${esc(+r.entry.half || 0)}</td><td class="c">${esc(+r.entry.ot || 0)}</td><td class="n">${rm(+r.entry.otRate || 0)}</td>
       <td class="n">${rm(r.gross)}</td><td class="n">${rm(r.totalDed)}</td><td class="n net">${rm(r.net)}</td><td class="c" style="white-space:nowrap">${status} <button class="btn del noprint" data-rdel="${esc(r.rid)}">Delete</button></td></tr>`).join("")
-      : `<tr><td colspan="15" class="c">No saved records yet.</td></tr>`) + "</tbody>";
+      : `<tr><td colspan="17" class="c">No saved records yet.</td></tr>`) + "</tbody>";
 }
 $("recTable").addEventListener("click", async ev => {
   const b = ev.target.closest("[data-rdel]"); if (!b) return;
@@ -2648,7 +2655,7 @@ function recordsWb() {
   const rs = recordRows();
   if (!rs.length) return null;
   const ws = XLSX.utils.json_to_sheet(rs.map(({ r, status }) => ({ "Entry ID": r.rid, "Saved on": when(r.at), Month: r.month, "Emp ID": r.staffId,
-    "Staff Name": r.name, Days: +r.entry.days, "Paid Leave": +r.entry.sick, "Absent Leave": +r.entry.abs || 0, "Half Day Leave": +r.entry.half || 0, "OT Hrs": +r.entry.ot || 0, "OT Rate": +r.entry.otRate || 0, Allowance: +r.entry.allow || 0,
+    "Staff Name": r.name, "Basic Salary": r.entry.salary !== undefined ? +r.entry.salary || 0 : "", Days: +r.entry.days, "Paid Leave": +r.entry.sick, "Paid Public Holidays": +r.entry.ph || 0, "Absent Leave": +r.entry.abs || 0, "Half Day Leave": +r.entry.half || 0, "OT Hrs": +r.entry.ot || 0, "OT Rate": +r.entry.otRate || 0, Allowance: +r.entry.allow || 0,
     Medical: +r.entry.med || 0, Advance: +r.entry.adv || 0, Gross: r.gross, Deductions: r.totalDed, "Net Salary": r.net, Status: status })));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Saved Records");
   return wb;
